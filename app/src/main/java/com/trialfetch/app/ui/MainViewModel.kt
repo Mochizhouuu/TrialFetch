@@ -203,6 +203,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun applyNetwork(s: DownloadSettings) {
         if (!s.dohEnabled) {
             repo.updateNetwork(null)
+            com.trialfetch.app.core.AppImageLoader.setDns(null)
+            coil.Coil.setImageLoader(com.trialfetch.app.core.AppImageLoader.build(getApplication()))
             return
         }
         val dns = runCatching { DohConfig.buildDns(s.dohProvider, dohBootstrap) }
@@ -211,6 +213,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 null
             }
         repo.updateNetwork(dns)
+        com.trialfetch.app.core.AppImageLoader.setDns(dns)
+        coil.Coil.setImageLoader(com.trialfetch.app.core.AppImageLoader.build(getApplication()))
         Log.i("MainViewModel", "DNS: " + if (dns == null) "sistem" else "DoH " + s.dohProvider.name)
     }
 

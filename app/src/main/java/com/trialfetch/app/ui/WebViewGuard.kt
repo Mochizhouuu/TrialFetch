@@ -16,7 +16,8 @@ object WebViewGuard {
         "manwang.net", "wmanhua.com", "koudaimh.com",
         "jjaptoon008.com", "jjabtoon001.com",
         "goodtoon009.com", "goodtoon005.com", "goodtoon.top",
-        "rumanhua.org", "manhuahao.com", "mgeko.cc",
+        "rumanhua.org", "ecombdimg.com", "byteimg.com",
+        "manhuahao.com", "img.manhuahao.com", "mgeko.cc",
         "hipmh.com", "reader.hipmh.top", "s3file.top", "s3imgs.top",
         "mangadex.org", "challenges.cloudflare.com"
     )

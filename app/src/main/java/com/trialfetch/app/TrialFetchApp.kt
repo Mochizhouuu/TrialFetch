@@ -3,9 +3,13 @@ package com.trialfetch.app
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import com.trialfetch.app.core.AppImageLoader
 import com.trialfetch.app.data.CrashLog
+import coil.ImageLoaderFactory
 
-class TrialFetchApp : Application() {
+class TrialFetchApp : Application(), ImageLoaderFactory {
+
+    override fun newImageLoader(): coil.ImageLoader = AppImageLoader.build(this)
 
     // attachBaseContext adalah titik kode aplikasi yang PALING AWAL jalan —
     // lebih awal dari onCreate. Marker di sini membuktikan bahwa proses
