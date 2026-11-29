@@ -1,8 +1,6 @@
 package com.trialfetch.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,19 +10,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,8 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,10 +48,9 @@ import com.trialfetch.app.data.ReaderMode
 import com.trialfetch.app.data.ThemeMode
 import com.trialfetch.app.ui.theme.Space
 
-/**
- * Pengaturan dikelompokkan dalam permukaan tonal. Tiap baris punya label,
- * penjelasan, dan kontrol yang jelas; tidak ada warna aksen berulang.
- */
+private val SettingShape = RoundedCornerShape(8.dp)
+
+/** Pengaturan: grup tonal, baris polos, satu aksi utama di bawah. */
 @Composable
 fun SettingsScreen(
     settings: DownloadSettings,
@@ -151,11 +149,13 @@ fun SettingsScreen(
             SettingAction(
                 title = stringResource(R.string.settings_backup),
                 description = stringResource(R.string.settings_backup_desc),
+                actionLabel = stringResource(R.string.settings_backup),
                 onClick = onExportBackup
             )
             SettingAction(
                 title = stringResource(R.string.settings_restore),
                 description = stringResource(R.string.settings_restore_desc),
+                actionLabel = stringResource(R.string.settings_restore),
                 onClick = onImportBackup
             )
             SettingAction(
@@ -163,6 +163,7 @@ fun SettingsScreen(
                 description = stringResource(
                     if (manageGranted) R.string.settings_manage_on else R.string.settings_manage_off_desc
                 ),
+                actionLabel = stringResource(R.string.settings_manage_action),
                 onClick = onRequestManage,
                 enabled = !manageGranted
             )
@@ -172,6 +173,7 @@ fun SettingsScreen(
             SettingAction(
                 title = stringResource(R.string.settings_run),
                 description = stringResource(R.string.settings_diagnostics_hint),
+                actionLabel = stringResource(R.string.settings_run),
                 onClick = onRunDiagnostics
             )
             if (diagResult.isNotBlank()) {
@@ -179,6 +181,7 @@ fun SettingsScreen(
                 SettingAction(
                     title = stringResource(R.string.settings_copy),
                     description = stringResource(R.string.settings_copy_desc),
+                    actionLabel = stringResource(R.string.settings_copy),
                     onClick = {
                         val clip = android.content.ClipData.newPlainText("diagnostik", diagResult)
                         val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
@@ -190,9 +193,10 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(Space.lg))
-        androidx.compose.material3.OutlinedButton(
+        OutlinedButton(
             onClick = onReset,
-            modifier = Modifier.fillMaxWidth().heightIn(min = Space.touch)
+            modifier = Modifier.fillMaxWidth().heightIn(min = Space.touch),
+            shape = SettingShape
         ) { Text(stringResource(R.string.settings_reset)) }
         Spacer(Modifier.height(Space.sm))
         Text(
@@ -216,7 +220,7 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
         Spacer(Modifier.height(Space.sm))
         Surface(
             color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(12.dp),
+            shape = SettingShape,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(Space.md)) { content() }
@@ -225,7 +229,6 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SettingChoice(
     title: String,
@@ -234,37 +237,86 @@ private fun SettingChoice(
     selectedIndex: Int,
     onSelect: (Int) -> Unit
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = Space.sm)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(Space.xs))
-        Text(
-            description,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(Space.sm))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            options.forEachIndexed { index, option ->
-                val selected = index == selectedIndex
-                FilterChip(
-                    selected = selected,
-                    onClick = { onSelect(index) },
-                    label = { Text(option, style = MaterialTheme.typography.labelMedium) },
-                    leadingIcon = if (selected) {
-                        {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    } else null,
-                    modifier = Modifier.heightIn(min = Space.touch)
-                )
-            }
+    var dialogOpen by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = Space.touch)
+            .clickable { dialogOpen = true }
+            .padding(vertical = Space.sm),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.widthCompat())
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                options.getOrNull(selectedIndex).orEmpty(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Icon(
+                Icons.Default.ArrowDropDown,
+                contentDescription = stringResource(R.string.settings_choose, title),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
+    if (dialogOpen) {
+        AlertDialog(
+            onDismissRequest = { dialogOpen = false },
+            title = { Text(stringResource(R.string.settings_choose, title)) },
+            text = {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    options.forEachIndexed { index, option ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onSelect(index)
+                                    dialogOpen = false
+                                }
+                                .padding(vertical = Space.sm),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = index == selectedIndex,
+                                onClick = {
+                                    onSelect(index)
+                                    dialogOpen = false
+                                }
+                            )
+                            Spacer(Modifier.widthCompat())
+                            Text(option, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { dialogOpen = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
 }
+
+@Composable
+private fun Modifier.widthCompat(): Modifier = this.padding(start = Space.sm)
 
 @Composable
 private fun SettingSwitch(
@@ -289,7 +341,7 @@ private fun SettingSwitch(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Spacer(Modifier.width(Space.sm))
+        Spacer(Modifier.widthCompat())
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }
@@ -298,6 +350,7 @@ private fun SettingSwitch(
 private fun SettingAction(
     title: String,
     description: String,
+    actionLabel: String,
     onClick: () -> Unit,
     enabled: Boolean = true
 ) {
@@ -306,8 +359,7 @@ private fun SettingAction(
             .fillMaxWidth()
             .heightIn(min = Space.touch)
             .clickable(enabled = enabled, onClick = onClick)
-            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp))
-            .padding(Space.sm),
+            .padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
@@ -325,11 +377,13 @@ private fun SettingAction(
             )
         }
         if (enabled) {
-            Spacer(Modifier.width(Space.sm))
+            Spacer(Modifier.widthCompat())
             Text(
-                stringResource(R.string.settings_open),
+                actionLabel,
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
