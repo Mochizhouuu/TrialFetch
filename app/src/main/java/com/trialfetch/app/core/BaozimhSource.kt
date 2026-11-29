@@ -84,12 +84,22 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
         """<a href="(/comic/([a-z0-9-]+))" title="([^"]+)"[^>]*class="comics-card__poster""",
         RegexOption.IGNORE_CASE
     )
+    /** Template baru: aria-label di antara title dan class, class punya suffix. */
+    private val searchAltRe = Regex(
+        """<a href="(/comic/([a-z0-9-]+))"[^>]*title="([^"]+)"[^>]*class="comics-card__poster(?: [^"]*)?""",
+        RegexOption.IGNORE_CASE
+    )
     private val coverRe = Regex(
         """<amp-img alt="[^"]*"[^>]*src="([^"]+)\"""",
         RegexOption.IGNORE_CASE
     )
     private val authorRe = Regex(
         """class="author[^"]*"[^>]*>\s*<a[^>]*>\s*([^<]+)""",
+        RegexOption.IGNORE_CASE
+    )
+    /** Author juga tersedia di meta og:novel:author (template baru). */
+    private val authorMetaRe = Regex(
+        """property="og:novel:author"[^>]*content="([^"]+)"""",
         RegexOption.IGNORE_CASE
     )
     private val statusRe = Regex(
@@ -121,7 +131,8 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
 
         val results = mutableListOf<SearchResult>()
         val seen = mutableSetOf<String>()
-        searchRe.findAll(html).forEach { m ->
+        val matches = searchRe.findAll(html).toList().ifEmpty { searchAltRe.findAll(html).toList() }
+        matches.forEach { m ->
             val path = m.groupValues[1]
             val slug = m.groupValues[2]
             val title = cleanText(m.groupValues[3])
@@ -140,7 +151,8 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
                 source = source,
                 comicId = slug,
                 title = title,
-                author = authorRe.find(block)?.groupValues?.get(1)?.let(::cleanText).orEmpty(),
+                author = (authorRe.find(block) ?: authorMetaRe.find(html))
+                    ?.groupValues?.get(1)?.let(::cleanText).orEmpty(),
                 coverUrl = cover,
                 seriesUrl = "$base$path"
             )
@@ -196,7 +208,8 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
         val cover = coverRe.find(html)?.groupValues?.get(1)
             ?.replace("&amp;", "&")
             ?: ""
-        val author = authorRe.find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
+        val author = (authorRe.find(html) ?: authorMetaRe.find(html))
+            ?.groupValues?.get(1)?.let(::cleanText).orEmpty()
         val status = statusRe.find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
 
         return SeriesInfo(
