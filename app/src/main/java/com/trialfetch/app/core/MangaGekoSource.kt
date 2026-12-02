@@ -99,15 +99,18 @@ class MangaGekoSource(private val http: HttpClient) : ComicSource {
         } catch (e: Exception) {
             throw SourceException("Gagal mengambil metadata series: ${e.message}", e)
         }
-        val title = Regex(
-            """<h1[^>]*>[\s\S]*?<a[^>]*>([^<]+)</a>"""
-        ).find(seriesHtml)?.groupValues?.get(1)?.let(::cleanText)?.trim()?.takeIf { it.isNotBlank() }
+        // Template live: <h1 itemprop="name" class="novel-title text2row">Judul</h1>
+        // (tanpa anchor di dalam h1 — pola lama <a> tidak ada).
+        val title = Regex("""<h1[^>]*>\s*([^<]+)""", RegexOption.IGNORE_CASE)
+            .find(seriesHtml)?.groupValues?.get(1)?.let(::cleanText)?.trim()
             ?: comicId
         val coverUrl = Regex(
             """<meta[^>]+property="og:image"[^>]+content="([^"]+)[^>]*>"""
         ).find(seriesHtml)?.groupValues?.get(1)?.trim().orEmpty()
+        // Label author berubah: "Author(S):" di halaman search,
+        // "Author:" di halaman series — dua-duanya diterima.
         val author = Regex(
-            """Author\(S\):\s*([^<\r\n]+)""",
+            """Author(?:\(S\))?:\s*([^<\r\n]+)""",
             RegexOption.IGNORE_CASE
         ).find(seriesHtml)?.groupValues?.get(1)?.trim().orEmpty()
         val synopsis = Regex(
@@ -130,7 +133,21 @@ class MangaGekoSource(private val http: HttpClient) : ComicSource {
             val absUrl = abs(href)
             val titleRaw = chapterStrongTitleRe.find(item)?.groupValues?.get(1)?.trim().orEmpty()
             val chapterNum = Regex("""(\d+)""").find(titleRaw)?.groupValues?.get(1)?.toIntOrNull()
-            if (chapterNum == null) continue
+            if (chapterNum == null) {
+                // Nomor bisa juga di URL reader: /reader/en/{slug}-chapter-{n}-{suffix}
+                val urlNum = Regex("""/reader/[a-z]+/[^-]+-chapter-(\d+)""")
+                    .find(href)?.groupValues?.get(1)?.toIntOrNull()
+                if (urlNum != null) {
+                    if (!seen.add(absUrl)) continue
+                    chapters += Chapter(
+                        chapterId = urlNum.toString(),
+                        title = cleanText(titleRaw).ifBlank { "Chapter $urlNum" },
+                        chapterNumber = urlNum,
+                        url = absUrl
+                    )
+                }
+                continue
+            }
             if (!seen.add(absUrl)) continue
             chapters += Chapter(
                 chapterId = chapterNum.toString(),
@@ -165,9 +182,9 @@ class MangaGekoSource(private val http: HttpClient) : ComicSource {
             throw SourceException("Gagal mengambil chapter: ${e.message}", e)
         }
 
-        val comicTitle = Regex(
-            """<h1[^>]*>[\s\S]*?<a[^>]*>([^<]+)</a>"""
-        ).find(html)?.groupValues?.get(1)?.let(::cleanText)?.trim().orEmpty()
+        // Template live: h1 tanpa anchor.
+        val comicTitle = Regex("""<h1[^>]*>\s*([^<]+)""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1)?.let(::cleanText)?.trim().orEmpty()
         val pageTitle = Regex(
             """<title>([^<]*)</title>""",
             RegexOption.IGNORE_CASE

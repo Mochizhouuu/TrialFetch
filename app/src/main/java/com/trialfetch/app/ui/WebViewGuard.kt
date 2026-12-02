@@ -15,8 +15,12 @@ object WebViewGuard {
         "twmanga.com", "baozimh.com",
         "manwang.net", "wmanhua.com", "koudaimh.com",
         "jjaptoon008.com", "jjabtoon001.com",
-        "goodtoon009.com", "goodtoon005.com", "goodtoon.top",
+        "goodtoon009.com", "goodtoon005.com", "goodtoon013.com", "goodtoon.top",
+        // CDN GoodToon (img.goodtoon9001.top, dst — host dinamis).
+        "goodtoon9001.top",
         "rumanhua.org", "ecombdimg.com", "byteimg.com",
+        // Manwang/Rumanhua host gambar (mwp: img1.baipiaoguai.org, dmw.546457.xyz).
+        "baipiaoguai.org", "546457.xyz",
         "manhuahao.com", "img.manhuahao.com", "mgeko.cc",
         "hipmh.com", "reader.hipmh.top", "s3file.top", "s3imgs.top",
         "mangadex.org", "challenges.cloudflare.com"

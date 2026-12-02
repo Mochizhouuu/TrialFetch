@@ -18,15 +18,21 @@ import kotlinx.serialization.json.jsonPrimitive
  *             GET {origin}/api/webtoons/{id}/episodes  (daftar episode)
  *  - Chapter: GET {origin}/api/episodes/{episodeId}  (images + sortOrder)
  *
- * Domain bernomor (jjabtoon001.com, dst) dan bisa berganti. Origin utama
- * jjabtoon001.com; kalau mati, URL asal user dicoba dulu bila ada.
+ * Domain API bernomor (jjabtoon002.com, dst) dan bisa mati (522); domain
+ * CDN gambar juga bernomor (jjabtoon004.com/cdn/...). API mengembalikan
+ * URL gambar/cover absolut, jadi host CDN tidak perlu di-hardcode.
  */
 class JjabtoonSource(private val http: HttpClient) : ComicSource {
 
     override val source = Source.JJABTOON
 
     private companion object {
-        const val DEFAULT_ORIGIN = "https://jjabtoon001.com"
+        // Host API yang diketahui hidup; dicoba berurutan.
+        val API_ORIGINS = listOf(
+            "https://jjabtoon002.com",
+            "https://jjabtoon004.com",
+            "https://jjabtoon001.com"
+        )
         const val DESKTOP_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
@@ -48,10 +54,22 @@ class JjabtoonSource(private val http: HttpClient) : ComicSource {
         }
     }
 
+    /** Host API yang pertama berhasil (origin hidup bisa berganti). */
+    private suspend fun resolveOrigin(): String {
+        for (origin in API_ORIGINS) {
+            val ok = runCatching {
+                getJson("$origin/api/webtoons?limit=1", origin)
+            }.isSuccess
+            if (ok) return origin
+        }
+        throw SourceException("Semua host API Jjabtoon tidak bisa dihubungi.")
+    }
+
     override suspend fun search(query: String): List<SearchResult> {
+        val origin = resolveOrigin()
         val body = getJson(
-            "$DEFAULT_ORIGIN/api/webtoons?search=${query.urlEncode()}",
-            DEFAULT_ORIGIN
+            "$origin/api/webtoons?search=${query.urlEncode()}",
+            origin
         )
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull()
             ?: throw SourceException("Respons pencarian Jjabtoon tidak dikenali")
@@ -71,8 +89,9 @@ class JjabtoonSource(private val http: HttpClient) : ComicSource {
                 comicId = id,
                 title = cleanText(title),
                 author = cleanText(o["authorName"]?.jsonPrimitive?.content.orEmpty()),
+                // Cover dari API (URL absolut, host CDN dinamis jjabtoon00N).
                 coverUrl = o["thumbnailUrl"]?.jsonPrimitive?.content.orEmpty(),
-                seriesUrl = "$DEFAULT_ORIGIN/webtoons/$id"
+                seriesUrl = "$origin/webtoons/$id"
             )
         }
         if (out.isEmpty()) throw SourceException("Tidak ada hasil untuk \"$query\"")
@@ -80,7 +99,7 @@ class JjabtoonSource(private val http: HttpClient) : ComicSource {
     }
 
     override suspend fun series(comicId: String): SeriesInfo {
-        val origin = DEFAULT_ORIGIN
+        val origin = resolveOrigin()
         val metaBody = getJson("$origin/api/webtoons/$comicId", origin)
         val meta = runCatching {
             json.parseToJsonElement(metaBody).jsonObject["data"]?.jsonObject
@@ -132,19 +151,23 @@ class JjabtoonSource(private val http: HttpClient) : ComicSource {
         val episodeId = Regex("""/episodes/(\d+)""").find(url)?.groupValues?.get(1)
             ?: throw SourceException("URL episode Jjabtoon tidak dikenali")
         val origin = Regex("""^(https?://[^/]+)""").find(url)?.groupValues?.get(1)
-            ?.takeIf { "jjabtoon" in it } ?: DEFAULT_ORIGIN
+            ?.takeIf { "jjabtoon" in it }
 
         // Origin dari URL dicoba dulu (paling mungkin domain aktif),
-        // baru fallback ke default — sama seperti web.
-        val candidates = listOf("$origin/api/episodes/$episodeId").let {
-            if (origin == DEFAULT_ORIGIN) it
-            else it + "$DEFAULT_ORIGIN/api/episodes/$episodeId"
+        // baru host API yang hidup — sama seperti web.
+        val candidates = buildList {
+            if (origin != null) add("$origin/api/episodes/$episodeId")
+            for (o in API_ORIGINS) {
+                if (o != origin) add("$o/api/episodes/$episodeId")
+            }
         }
 
         var lastError: Exception? = null
         for (apiUrl in candidates) {
+            val reqOrigin = Regex("""^(https?://[^/]+)""").find(apiUrl)
+                ?.groupValues?.get(1) ?: API_ORIGINS.first()
             val body = try {
-                http.getHtmlWithHeaders(apiUrl, apiHeaders(origin))
+                http.getHtmlWithHeaders(apiUrl, apiHeaders(reqOrigin))
             } catch (e: Exception) {
                 lastError = e
                 continue

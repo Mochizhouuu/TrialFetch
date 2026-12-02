@@ -46,6 +46,8 @@ class MangaDexSource(private val http: HttpClient) : ComicSource {
             if (title.isBlank()) continue
             val coverRel = obj["relationships"]?.jsonArray
                 ?.firstOrNull { r -> r.jsonObject["type"]?.jsonPrimitive?.content == "cover_art" }
+            // API memuat fileName langsung di attributes relationship
+            // cover_art, tanpa perlu endpoint media terpisah.
             val coverFile = coverRel?.jsonObject
                 ?.get("attributes")?.jsonObject?.get("fileName")?.jsonPrimitive?.content
                 ?.takeIf { it.isNotBlank() }

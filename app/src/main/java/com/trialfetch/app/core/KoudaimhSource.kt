@@ -36,8 +36,10 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
     override val noImageReferer: Boolean get() = true
 
     private val tokenRe = Regex("""name="__searchtoken__"\s+value="([^"]+)"""")
+    // Kelas live (2026): "block dark:bg-gray-800 transition" (suffix Tailwind
+    // boleh berubah) — pola "block" di awal class dipertahankan.
     private val searchRe = Regex(
-        """<a href="(/manhua/([^"/]+))" title="([^"]+)" class="block""",
+        """<a href="(/manhua/([^"/]+))" title="([^"]+)" class="block(?: [^"]*)?""",
         RegexOption.IGNORE_CASE
     )
     private val latestRe = Regex("""更新至:\s*<span[^>]*>([^<]+)</span>""")

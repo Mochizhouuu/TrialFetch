@@ -37,14 +37,15 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
     private val searchRe = Regex(
         // Template live kini "manga-card"/"manga-cover" (bukan comic-*);
         // alternasi lama dipertahankan bila front-end bolak-balik template.
-        """<article class="(?:manga|comic)-card">[\s\S]*?<a class="(?:manga|comic)-cover" href="(/([a-z0-9-]+))"[^>]*title="([^"]+)"""",
+        """<article class="(?:manga|comic)-card">[\s\S]*?<a class="(?:manga|comic)-cover" href="(/([a-z0-9A-Z-]+))"[^>]*title="([^"]+)"""",
         RegexOption.IGNORE_CASE
     )
     private val searchCoverRe = Regex(
         """<img src="(https://img\.manhuahao\.com/cover/[^"]+)"[^>]*alt="([^"]*)"""",
         RegexOption.IGNORE_CASE
     )
-    private val chapterTitleRe = Regex("""第\d+\s*[话話章]""")
+    /** Judul chapter live memakai 第N回 (bukan 第N话) untuk series CN. */
+    private val chapterTitleRe = Regex("""第\d+\s*[话話回章]""")
 
     override suspend fun search(query: String): List<SearchResult> {
         // Situs SSR penuh: GET /search?q= langsung memuat hasilnya
@@ -178,9 +179,10 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
         )
     }
 
-    /** Slug series terbaca langsung dari URL chapter /{slug}/{n}.html. */
+    /** Slug series terbaca langsung dari URL chapter /{slug}/{n}.html
+     *  (slug live bisa mixed-case). */
     override suspend fun seriesIdFromChapterUrl(chapterUrl: String): String? {
-        return Regex("""/([a-z0-9-]+)/\d+\.html""", RegexOption.IGNORE_CASE)
+        return Regex("""/([a-zA-Z0-9-]+)/\d+\.html""")
             .find(chapterUrl)?.groupValues?.get(1)
     }
 

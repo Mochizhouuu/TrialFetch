@@ -6,7 +6,8 @@ package com.trialfetch.app.core
  * Situs kembar Manwang (backend & kunci AES identik). Diport dari Trial
  * Fetch web (worker.js: searchRumanhua + handler /news/{id} + /show/{kode}).
  *
- *  - Cari:    GET {base}/index.php/search?key={q}  (kartu div.item ib)
+ *  - Cari:    GET {base}/search?key={q}  (kartu div.item ib;
+ *             path lama /index.php/search kini 301 ke /search)
  *  - Series:  GET {base}/news/{id}  (link /show/{kode} berjudul 第N话)
  *  - Chapter: GET {base}/show/{kode}.html  (blob params terenkripsi,
  *             didekripsi ParamsDecryptor yang dipakai bersama Manwang;
@@ -60,7 +61,9 @@ class RumanhuaSource(private val http: HttpClient) : ComicSource {
     }
 
     override suspend fun search(query: String): List<SearchResult> {
-        val html = fetchHtml("$BASE/index.php/search?key=${query.urlEncode()}")
+        // Situs sekarang me-redirect /index.php/search → /search (301).
+        // Langsung pakai path baru: hemat satu hop.
+        val html = fetchHtml("$BASE/search?key=${query.urlEncode()}")
 
         if ("搜索繁忙" in html) {
             throw SourceException(

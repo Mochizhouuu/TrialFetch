@@ -21,7 +21,7 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
     // <a class="book" href="/comic/{id}.html"> dengan cover sebagai
     // background-image pada <div class="thumb">, judul di <h3>.
     private val cardRe = Regex(
-        """<a class="book" href="/comic/(\d+)\.html">[\s\S]{0,450}?<h3>([^<]+)</h3>""",
+        """<a class="book" href="/comic/([a-z0-9-]+)\.html">[\s\S]{0,450}?<h3>([^<]+)</h3>""",
         RegexOption.IGNORE_CASE
     )
     private val cardCoverRe = Regex("""background-image:\s*url\(['"]([^'"]+)['"]\)""")
@@ -146,17 +146,25 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
                     val contentId = o["contentId"]?.jsonPrimitive?.content ?: return@mapNotNull null
                     val id = o["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
                     val name = o["chapterName"]?.jsonPrimitive?.content.orEmpty()
+                    // Nomor chapter dari field `chapterNum` (live 2026: "9"
+                    // untuk "1.序章"); `id` bukan lagi nomor urut.
+                    val number = o["chapterNum"]?.jsonPrimitive?.content?.toIntOrNull()
+                        ?: o["chapterNumber"]?.jsonPrimitive?.content?.toIntOrNull()
                     Chapter(
                         chapterId = id,
                         title = cleanText(name).ifBlank { "Chapter $id" },
-                        chapterNumber = id.toIntOrNull(),
+                        chapterNumber = number,
                         url = "$base/chapter/$contentId-$id.html"
                     )
                 }
             }
         }
         // Fallback: daftar chapter langsung dari HTML halaman series.
-        val re = Regex("""<a[^>]+href="/chapter/(\d+)-(\d+)\.html"[^>]*>([\s\S]{0,120}?)</a>""")
+        // contentId dan id boleh non-digit (slug seperti "doupocangqiong").
+        val re = Regex(
+            """<a[^>]+href="/chapter/([a-z0-9-]+)-([a-z0-9-]+)\.html"[^>]*>([\s\S]{0,120}?)</a>""",
+            RegexOption.IGNORE_CASE
+        )
         return re.findAll(fallbackHtml).map { m ->
             Chapter(
                 chapterId = m.groupValues[2],
@@ -169,8 +177,12 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
     }
 
     override suspend fun seriesIdFromChapterUrl(chapterUrl: String): String? {
-        // URL chapter /chapter/{contentId}-{id}.html — contentId adalah comicId.
-        return Regex("""/chapter/(\d+)-\d+""").find(chapterUrl)?.groupValues?.get(1)
+        // URL chapter /chapter/{contentId}-{id}.html — contentId adalah comicId
+        // (bisa digit atau slug).
+        return Regex(
+            """/chapter/([a-z0-9-]+)-[a-z0-9-]+""",
+            RegexOption.IGNORE_CASE
+        ).find(chapterUrl)?.groupValues?.get(1)
     }
 
     override suspend fun chapter(url: String): ChapterPage {
