@@ -88,11 +88,12 @@ class UrlParserTest {
     }
 
     @Test fun jjaptoonSeriesDanChapter() {
-        val s = series("https://www.jjaptoon008.com/comics/14506")
+        val s = series("https://prod.jjaptoon009.com/comics/6737")
         assertEquals(Source.JJAPTOON, s.source)
-        assertEquals("14506", s.comicId)
-        val c = chapter("https://www.jjaptoon008.com/chapters/1344805")
+        assertEquals("6737", s.comicId)
+        val c = chapter("https://prod.jjaptoon009.com/reader/6737/1")
         assertEquals(Source.JJAPTOON, c.source)
+        assertTrue(c.url.endsWith("/reader/6737/1"))
     }
 
     @Test fun goodtoonSeriesDanChapter() {
