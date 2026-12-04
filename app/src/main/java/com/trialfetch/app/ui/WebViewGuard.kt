@@ -17,7 +17,7 @@ object WebViewGuard {
         "twmanga.com", "baozimh.com",
         "manwang.net", "wmanhua.com", "koudaimh.com",
         "jjaptoon008.com", "jjaptoon009.com", "jjaptoon.net", "jjabtoon001.com",
-        "goodtoon009.com", "goodtoon005.com", "goodtoon013.com", "goodtoon.top",
+        "goodtoon009.com", "goodtoon005.com", "goodtoon013.com", "goodtoon014.com", "goodtoon.top",
         // CDN GoodToon (img.goodtoon9001.top, dst — host dinamis).
         "goodtoon9001.top",
         "rumanhua.org", "ecombdimg.com", "byteimg.com",
