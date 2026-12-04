@@ -35,10 +35,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.withContext
 
 /** Progres satu chapter yang sedang diunduh. */
+/**
+ * Jjaptoon menyisipkan halaman pertama sebagai `data:image/...;base64,`
+ * langsung di HTML reader. OkHttp tidak bisa mem-fetch skema data:, jadi
+ * bytes-nya diurai di sini sebelum jalur download normal.
+ */
+private fun dataUriBytes(url: String): ByteArray? {
+    if (!url.startsWith("data:image/", ignoreCase = true)) return null
+    val comma = url.indexOf(',')
+    if (comma < 0 || !url.substring(0, comma).endsWith(";base64", ignoreCase = true)) return null
+    return runCatching { Base64.decode(url.substring(comma + 1), Base64.DEFAULT) }.getOrNull()
+}
+
 data class DownloadProgress(
     val total: Int = 0,
     val done: Int = 0,
@@ -573,9 +586,10 @@ class ComicRepository(
                             // throttle setelah ~100 request beruntun (chapter
                             // besar seperti HipMH 219 halaman) atau timeout
                             // sesaat, padahal request berikutnya lolos.
-                            var raw: ByteArray? = null
+                            // data:image/...;base64 sudah berisi bytes gambar.
+                            var raw: ByteArray? = dataUriBytes(img.url)
                             var fetchError: Exception? = null
-                            for (attempt in 0..3) {
+                            if (raw == null) for (attempt in 0..3) {
                                 try {
                                     raw = http.getBytes(
                                         url = img.url,

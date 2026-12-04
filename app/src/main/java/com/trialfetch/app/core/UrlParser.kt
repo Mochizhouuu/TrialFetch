@@ -120,20 +120,25 @@ object UrlParser {
                 }
             }
 
-            // --- Jjaptoon: /comics/{id} = series, /chapters/{id} = chapter.
+            // --- Jjaptoon: /comics/{id} = series, /reader/{comic}/{n} = chapter.
             // Domain bernomor dan TLD bisa berganti, jadi dicocokkan longgar.
             host.contains("jjaptoon") -> {
-                val ch = Regex("""/chapters/(\d+)""").find(withScheme)?.groupValues?.get(1)
-                if (ch != null) {
-                    val base = runCatching {
-                        val u = java.net.URI(withScheme)
-                        "${u.scheme}://${u.host}"
-                    }.getOrDefault("https://www.jjaptoon008.com")
-                    Parsed.Chapter(Source.JJAPTOON, "$base/chapters/$ch")
+                val base = runCatching {
+                    val u = java.net.URI(withScheme)
+                    "${u.scheme}://${u.host}"
+                }.getOrDefault("https://prod.jjaptoon009.com")
+                val reader = Regex("""/reader/(\d+)/(\d+)""").find(withScheme)
+                if (reader != null) {
+                    Parsed.Chapter(
+                        Source.JJAPTOON,
+                        "$base/reader/${reader.groupValues[1]}/${reader.groupValues[2]}"
+                    )
                 } else {
                     val id = Regex("""/comics/(\d+)""").find(withScheme)?.groupValues?.get(1)
                     if (id != null) Parsed.Series(Source.JJAPTOON, id)
-                    else Parsed.Unknown("URL Jjaptoon tidak dikenali")
+                    else Parsed.Unknown(
+                        "URL Jjaptoon tidak dikenali. Buka chapter lewat halaman series."
+                    )
                 }
             }
 

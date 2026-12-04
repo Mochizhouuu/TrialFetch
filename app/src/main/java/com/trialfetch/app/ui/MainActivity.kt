@@ -1505,6 +1505,7 @@ private fun SeriesWebScreen(
                             }
                             override fun onPageFinished(view: android.webkit.WebView?, u: String?) {
                                 super.onPageFinished(view, u)
+                                if (view != null) WebViewGuard.injectAntiWatermark(view, u)
                                 loading = false
                             }
                         }

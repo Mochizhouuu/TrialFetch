@@ -1,6 +1,8 @@
 package com.trialfetch.app.ui
 
+import android.util.Base64
 import android.webkit.WebSettings
+import android.webkit.WebView
 import java.net.URI
 
 /**
@@ -14,7 +16,7 @@ object WebViewGuard {
     private val ALLOWED_HOSTS = setOf(
         "twmanga.com", "baozimh.com",
         "manwang.net", "wmanhua.com", "koudaimh.com",
-        "jjaptoon008.com", "jjabtoon001.com",
+        "jjaptoon008.com", "jjaptoon009.com", "jjaptoon.net", "jjabtoon001.com",
         "goodtoon009.com", "goodtoon005.com", "goodtoon013.com", "goodtoon.top",
         // CDN GoodToon (img.goodtoon9001.top, dst — host dinamis).
         "goodtoon9001.top",
@@ -56,4 +58,32 @@ object WebViewGuard {
 
     fun hostOf(rawUrl: String): String? =
         runCatching { URI(rawUrl).host?.lowercase() }.getOrNull()
+
+    /**
+     * Sembunyikan overlay watermark Jjaptoon di WebView (port dari
+     * antiwmjjaptoon.user.js). Gambar yang diunduh aplikasi sudah bersih —
+     * watermark hanya ditambahkan sebagai elemen DOM `.reader-watermark`
+     * di reader web, jadi cukup disembunyikan lewat CSS.
+     *
+     * Dipanggil di onPageFinished; aman dipanggil ulang (style dengan ID
+     * sama hanya diperbarui, tidak menumpuk).
+     */
+    fun injectAntiWatermark(view: WebView, url: String?) {
+        val host = hostOf(url ?: "") ?: return
+        if (!host.contains("jjaptoon")) return
+        val css = listOf(
+            ".reader-watermark",
+            "[class*=\"watermark\" i]", "[id*=\"watermark\" i]",
+            "[data-watermark]", "[class*=\"wm-overlay\" i]", "[class*=\"wmark\" i]"
+        ).joinToString(",") + "{" +
+            "display:none!important;visibility:hidden!important;" +
+            "opacity:0!important;pointer-events:none!important;" +
+            "background:none!important}"
+        val b64 = Base64.encodeToString(css.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        val js = "(()=>{var id='__tf_no_wm__',s=document.getElementById(id);" +
+            "if(!s){s=document.createElement('style');s.id=id;" +
+            "(document.head||document.documentElement).appendChild(s)}" +
+            "s.textContent=atob('$b64')})()"
+        view.evaluateJavascript(js, null)
+    }
 }

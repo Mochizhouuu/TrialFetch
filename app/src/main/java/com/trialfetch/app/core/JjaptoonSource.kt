@@ -1,27 +1,36 @@
 package com.trialfetch.app.core
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
 /**
- * Jjaptoon.
+ * Jjaptoon (짭툰) — domain aktif 2026: prod.jjaptoon009.com.
  *
- * Scrape HTML biasa (tidak ada JSON API untuk chapter). Diport dari Trial
- * Fetch web (worker.js: searchJjaptoon + handler /comics/{id} + /chapters/{id}).
+ * Situs ini sekarang Next.js. HTML search/series/chapter tetap server-render,
+ * tetapi daftar chapter disimpan di payload `__NUXT_DATA__` (format devalue:
+ * tiap nilai adalah indeks ke dalam array). Tidak ada JSON API publik.
  *
- *  - Cari:    GET {origin}/search?q={q}  (server-render, regex anchor)
- *  - Series:  GET {origin}/comics/{id}  (link /chapters/{id} + judul di <p>)
- *  - Chapter: GET {origin}/chapters/{id}  (<img> yang alt-nya diakhiri nomor
- *             halaman — ciri konten yang stabil apa pun CDN-nya)
+ *  - Cari:    GET {origin}/search?q={q}  → kartu `<a class="comic-card group">`
+ *  - Series:  GET {origin}/comics/{id}   → chapter dari `__NUXT_DATA__`
+ *              (`/reader/{comicId}/{ord}`), metadata dari `<title>`/JSON-LD.
+ *  - Chapter: GET {origin}/reader/{comicId}/{ord} → `<img alt="... {n}화 - {hal}">`.
+ *              Halaman pertama bisa berupa `data:image/...;base64,` inline.
  *
- * Domain bernomor (003, 005, 008, dst, TLD bisa beda) dan sering berganti,
- * jadi origin tidak di-hardcode satu: default www.jjaptoon008.com, fallback
- * jjaptoon008.com, dan origin dari URL user selalu dicoba dulu.
+ * Watermark adalah overlay DOM `.reader-watermark` di reader web — gambar
+ * yang diunduh aplikasi sudah bersih. Penyembunyian overlay dilakukan di
+ * WebViewGuard (lihat injectAntiWatermark).
  */
 class JjaptoonSource(private val http: HttpClient) : ComicSource {
 
     override val source = Source.JJAPTOON
 
     private companion object {
-        const val DEFAULT_ORIGIN = "https://www.jjaptoon008.com"
-        const val FALLBACK_ORIGIN = "https://jjaptoon008.com"
+        const val DEFAULT_ORIGIN = "https://prod.jjaptoon009.com"
+        const val FALLBACK_ORIGIN = "https://jjaptoon009.com"
 
         fun headers(origin: String): Map<String, String> = mapOf(
             "User-Agent" to
@@ -31,32 +40,21 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
             "Accept-Language" to "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
             "Referer" to "$origin/"
         )
+
+        val json = Json { ignoreUnknownKeys = true; isLenient = true }
     }
 
     private val searchRe = Regex(
-        """<a href="(/comics/\d+)" class="group relative block aspect-\[5/8\][\s\S]*?""" +
-            """<img[^>]*src="([^"]+)"[^>]*alt="([^"]*)"""",
+        """<a href="(/comics/\d+)" class="comic-card group">[\s\S]*?""" +
+            """<img[^>]*src="([^"]+)"[^>]*>[\s\S]*?<h3>([^<]+)</h3>[\s\S]*?<p>([^<]*)</p>""",
         RegexOption.IGNORE_CASE
-    )
-
-    private val chapterLinkRe = Regex(
-        """href="/chapters/(\d+)"[^>]*data-chapter-list-id="\d+""" +
-            """[\s\S]*?<p class="truncate text-sm font-black text-zinc-100">([^<]+)</p>"""
     )
 
     private val imgTagRe = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
     private val srcRe = Regex("""\bsrc="([^"]+)"""", RegexOption.IGNORE_CASE)
     private val altRe = Regex("""\balt="([^"]*)"""", RegexOption.IGNORE_CASE)
     private val trailingNumRe = Regex("""\d+\s*$""")
-    private val coverFullRe = Regex("""https://img\.jjaptoon[^"'\s]+/covers/[^"'\s]+""")
-    private val coverRe = Regex("""/covers/[^"'\s]+""")
-
-    /** Host gambar dari origin halaman: www.X -> img.X. */
-    private fun imgHost(origin: String): String {
-        val host = origin.substringAfter("://")
-        val img = if (host.startsWith("www.")) "img." + host.removePrefix("www.") else "img.$host"
-        return origin.substringBefore("://") + "://" + img
-    }
+    private val coverRe = Regex("""https://image-[^"'\s]+/prod-obj/[^"'\s]+""")
 
     private suspend fun fetchHtml(url: String, origin: String): String {
         return try {
@@ -70,6 +68,11 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         val m = Regex("""^(https?://[^/]*jjaptoon[^/]*)""", RegexOption.IGNORE_CASE).find(url)
         return m?.groupValues?.get(1) ?: DEFAULT_ORIGIN
     }
+
+    private fun decodeEntities(s: String): String = s
+        .replace("&amp;", "&")
+        .replace("&#39;", "'")
+        .replace("&quot;", "\"")
 
     override suspend fun search(query: String): List<SearchResult> {
         val html = fetchHtml(
@@ -85,9 +88,9 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
             out += SearchResult(
                 source = source,
                 comicId = path.substringAfterLast("/"),
-                title = cleanText(m.groupValues[3].ifBlank { path }),
-                author = "",
-                coverUrl = m.groupValues[2].trim(),
+                title = cleanText(m.groupValues[3]),
+                author = cleanText(m.groupValues[4]),
+                coverUrl = decodeEntities(m.groupValues[2]).trim(),
                 seriesUrl = "$DEFAULT_ORIGIN$path"
             )
         }
@@ -95,91 +98,140 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         return out
     }
 
+    /** Baca array devalue Nuxt dari `<script id="__NUXT_DATA__">`. */
+    private fun nuxtData(html: String): List<JsonElement>? {
+        val m = Regex("""<script[^>]*id="__NUXT_DATA__"[^>]*>([\s\S]*?)</script>""")
+            .find(html) ?: return null
+        return runCatching {
+            json.parseToJsonElement(m.groupValues[1]).jsonArray.toList()
+        }.getOrNull()
+    }
+
+    /**
+     * Devalue menyimpan tiap nilai sekali di array, lalu field mereferensikan
+     * indeksnya. Cukup SATU hop: resolusi rekursif salah karena angka literal
+     * (mis. ord = 1) juga merupakan indeks array yang valid.
+     */
+    private fun resolve(data: List<JsonElement>, value: JsonElement?): JsonElement? {
+        val idx = (value as? JsonPrimitive)?.intOrNull ?: return value
+        return data.getOrNull(idx)
+    }
+
+    private fun textOf(data: List<JsonElement>, value: JsonElement?): String =
+        (resolve(data, value) as? JsonPrimitive)?.content.orEmpty()
+
+    private fun intOf(data: List<JsonElement>, value: JsonElement?): Int? =
+        (resolve(data, value) as? JsonPrimitive)?.intOrNull
+
+    /** Ambil daftar chapter dari payload Nuxt (array objek dengan id/ord/name). */
+    private fun chaptersFromNuxt(data: List<JsonElement>, origin: String, comicId: String): List<Chapter> {
+        val candidates = data.mapNotNull { el ->
+            (el as? JsonArray)?.takeIf { arr ->
+                arr.size > 1 && runCatching {
+                    val first = resolve(data, arr[0]) as? JsonObject
+                    first != null && first.containsKey("id") &&
+                        first.containsKey("ord") && first.containsKey("name")
+                }.getOrDefault(false)
+            }
+        }
+        val refs = candidates.maxByOrNull { it.size } ?: return emptyList()
+        val out = ArrayList<Chapter>(refs.size)
+        val seen = HashSet<Int>()
+        for (ref in refs) {
+            val o = resolve(data, ref) as? JsonObject ?: continue
+            val ord = intOf(data, o["ord"]) ?: continue
+            if (!seen.add(ord)) continue
+            val name = textOf(data, o["name"]).ifBlank { "${ord}화" }
+            out += Chapter(
+                chapterId = ord.toString(),
+                title = cleanText(name),
+                chapterNumber = ord,
+                url = "$origin/reader/$comicId/$ord"
+            )
+        }
+        // Ascending: chapter 1 dulu (konsisten dengan pilihan default web).
+        return out.sortedBy { it.chapterNumber ?: 0 }
+    }
+
     override suspend fun series(comicId: String): SeriesInfo {
         val origin = DEFAULT_ORIGIN
         val html = fetchHtml("$origin/comics/$comicId", origin)
 
-        val chapters = ArrayList<Chapter>()
-        val seen = HashSet<String>()
-        for (m in chapterLinkRe.findAll(html)) {
-            val id = m.groupValues[1]
-            if (!seen.add(id)) continue
-            chapters += Chapter(
-                chapterId = id,
-                title = cleanText(m.groupValues[2]),
-                chapterNumber = Regex("""(\d+)\s*화""").find(m.groupValues[2])
-                    ?.groupValues?.get(1)?.toIntOrNull(),
-                url = "$origin/chapters/$id"
-            )
-        }
+        val data = nuxtData(html)
+        val chapters = if (data != null) chaptersFromNuxt(data, origin, comicId) else emptyList()
         if (chapters.isEmpty()) {
             throw SourceException("Daftar chapter Jjaptoon kosong — struktur situs mungkin berubah.")
         }
-        // Sortir eksplisit (terbaru di atas) — jangan andalkan urutan HTML.
-        val sorted = chapters.sortedByDescending { it.chapterNumber ?: 0 }
 
         val title = Regex("""<title[^>]*>([^<]+)</title>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.let(::cleanText)
-            ?.substringBefore(" - ")?.takeIf { it.isNotBlank() }
+            ?.substringBefore(" 무료웹툰")?.trim()?.takeIf { it.isNotBlank() }
             ?: "Komik $comicId"
-        // Utamakan URL lengkap (host img.*), karena path relatif yang
-        // ditempel ke origin halaman (www.*) menghasilkan 404 — gambar
-        // cover memang dilayani dari host img.*, bukan www.*.
-        val cover = coverFullRe.find(html)?.value
-            ?: coverRe.find(html)?.value?.let { imgHost(origin) + it }
-            ?: ""
+        val author = Regex(""""author":\s*\{\s*"@type"\s*:\s*"Person"\s*,\s*"name"\s*:\s*"([^"]+)"""")
+            .find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
+        val cover = coverRe.find(html)?.value?.let(::decodeEntities).orEmpty()
 
         return SeriesInfo(
             source = source,
             comicId = comicId,
             title = title,
+            author = author,
             coverUrl = cover,
             synopsis = extractMetaDescription(html),
-            latestChapterTitle = sorted.firstOrNull()?.title.orEmpty(),
-            chapters = sorted
+            latestChapterTitle = chapters.lastOrNull()?.title.orEmpty(),
+            chapters = chapters
         )
     }
 
     override suspend fun chapter(url: String): ChapterPage {
-        val chapterId = Regex("""/chapters/(\d+)""").find(url)?.groupValues?.get(1)
-            ?: throw SourceException("URL chapter Jjaptoon tidak dikenali")
+        val m = Regex("""/reader/(\d+)/(\d+)""").find(url)
+            ?: throw SourceException("URL chapter Jjaptoon tidak dikenali (pakai /reader/{comic}/{n})")
+        val comicId = m.groupValues[1]
+        val ord = m.groupValues[2]
         val origin = originOf(url)
         val candidates = listOf(
-            "$origin/chapters/$chapterId",
-            "$FALLBACK_ORIGIN/chapters/$chapterId"
+            "$origin/reader/$comicId/$ord",
+            "$DEFAULT_ORIGIN/reader/$comicId/$ord"
         ).distinct()
 
         var lastError: Exception? = null
         for (pageUrl in candidates) {
             val pageOrigin = originOf(pageUrl)
-            val html = try {
+            val pageHtml = try {
                 http.getHtmlWithHeaders(pageUrl, headers(pageOrigin))
             } catch (e: Exception) {
                 lastError = e
                 continue
             }
-            val page = parseChapterImages(html, chapterId)
+            val page = parseChapterImages(pageHtml, comicId, ord)
             if (page != null) return page
             lastError = SourceException("Tidak ada gambar di halaman chapter Jjaptoon.")
         }
         throw lastError ?: SourceException("Chapter Jjaptoon tidak ditemukan")
     }
 
-    private fun parseChapterImages(html: String, chapterId: String): ChapterPage? {
+    private fun parseChapterImages(html: String, comicId: String, ord: String): ChapterPage? {
         val pageTitle = Regex("""<title[^>]*>([^<]+)</title>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
-        val parts = pageTitle.split(" - ").map(::cleanText)
-        val comicTitle = parts.getOrNull(0).orEmpty()
-        val chapterTitle = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "Chapter $chapterId"
+        val comicTitle = pageTitle.substringBefore(" 무료웹툰").trim()
+        val chapterTitle = Regex("""${Regex.escape(comicId)}\s*(\d+)화""")
+            .find(pageTitle)?.groupValues?.get(1)?.let { "${it}화" }
+            ?: "${ord}화"
 
         val images = ArrayList<ImageRef>()
         for (tag in imgTagRe.findAll(html).map { it.value }) {
             val src = srcRe.find(tag)?.groupValues?.get(1) ?: continue
             val alt = altRe.find(tag)?.groupValues?.get(1) ?: continue
-            // Alt konten selalu diakhiri nomor halaman ("... 50화 12").
-            // Logo dan ikon UI tidak berpola begini sehingga tersaring.
+            // Alt konten berakhir dengan nomor halaman ("... 1화 - 3").
+            // Logo/overlay (alt "짭툰 JJAPTOON") tidak berpola begini.
             if (trailingNumRe.find(alt) == null) continue
-            images += ImageRef(src, images.size + 1)
+            val url = when {
+                src.startsWith("data:image/") -> src
+                src.startsWith("http") -> decodeEntities(src)
+                src.startsWith("/") -> originOf(DEFAULT_ORIGIN) + decodeEntities(src)
+                else -> continue
+            }
+            images += ImageRef(url, images.size + 1)
         }
         if (images.isEmpty()) return null
         return ChapterPage(
