@@ -28,8 +28,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Komponen bersama. Nama lama dipertahankan supaya semua layar kompil,
- * tetapi tampilannya kini mengikuti bahasa visual Mihon: datar, satu
- * aksen, garis tipis, tanpa bayangan dekoratif.
+ * tetapi tampilannya kini mengikuti bahasa visual web: datar, kertas krem,
+ * satu aksen merah, garis tipis, tanpa bayangan dekoratif.
  */
 private val CardShape = RoundedCornerShape(8.dp)
 private val PillShape = RoundedCornerShape(8.dp)

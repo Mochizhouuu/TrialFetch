@@ -4,12 +4,15 @@
 Pembaca komik membuka satu series, memilih chapter, lalu membaca. Sering dipakai satu tangan, di dalam dan di luar ruangan, terang dan gelap.
 
 ## Direction
-Name: ledger-utility, light-first with a designed dark scheme. Satu aksen biru (brand yang sudah dipilih pengguna), bukan default ungu/indigo.
+Name: web-pastel ledger. Samakan identitas visual dengan Trial Fetch web: kertas krem, tinta gelap, CTA merah, dan chip pastel. Dipilih karena pengguna ingin aplikasi dan web terasa satu keluarga.
 
 ## Palette
-Accent `#1565C0` terang / `#8AB4F8` gelap — dipakai hanya untuk aksi utama, state aktif, dan angka kunci.
-Neutral: background `#FBFBFD` / `#0F1115`, surface `#FFFFFF` / `#181B21`, container `#F0F2F6` / `#242832`, teks `#1A1C20` / `#E8EAF0`, sekunder `#5D6472` / `#A6ADBC`.
-Status: error `#B3261E` / `#F2B8B5`.
+Diambil dari token CSS web (`frontend/index.html`):
+- Background `#F3EFE9` / `#262322`; surface `#FBF9F5` / `#2F2C2A`; container `#E4DFD6` / `#3C3835`.
+- Teks `#3A3733` / `#D8D2C8`; sekunder disetel ke `#5E5953` / `#A8A198` agar 4.5:1 juga di atas container (nilai CSS asli 4.1:1 / 3.8:1).
+- CTA / primary `#B03636` / `#A83232` dengan teks putih (web: `--cta-red`).
+- Pastel: pink `#F6C9DB` / `#E9A8C4`, blue `#C3E4F5` / `#8FC8E4`, yellow `#FFEEA8` / `#E8D38A`, green `#BDE5C8` / `#6FA87F`, purple `#DBCBF0` / `#A88FC9`.
+- Status: error `#B03636` / `#E86A6A`.
 
 ## Type
 System sans, scale Material3. Dua weight per layar: regular untuk isi, semibold untuk penekanan. Angka memakai tabular figures bila sejajar.

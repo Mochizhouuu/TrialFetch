@@ -1,6 +1,9 @@
 package com.trialfetch.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -211,6 +215,14 @@ fun SettingsScreen(
 @Composable
 private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column {
+        // Signature: garis aksen pendek di atas label grup (lihat DESIGN.md).
+        Box(
+            Modifier
+                .width(24.dp)
+                .height(2.dp)
+                .background(MaterialTheme.colorScheme.primary)
+        )
+        Spacer(Modifier.height(Space.xs))
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,
@@ -242,10 +254,11 @@ private fun SettingChoice(
         Modifier
             .fillMaxWidth()
             .heightIn(min = Space.touch)
-            .clickable { dialogOpen = true }
             .padding(vertical = Space.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Teks judul/deskripsi sengaja TIDAK clickable: hanya kontrol nilai
+        // di kanan yang membuka dialog, supaya tidak terasa seperti tombol.
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(Space.xs))
@@ -256,7 +269,15 @@ private fun SettingChoice(
             )
         }
         Spacer(Modifier.widthCompat())
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .clickable { dialogOpen = true }
+                .background(MaterialTheme.colorScheme.surface, SettingShape)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SettingShape)
+                .heightIn(min = Space.touch)
+                .padding(horizontal = Space.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
                 options.getOrNull(selectedIndex).orEmpty(),
                 style = MaterialTheme.typography.labelLarge,
