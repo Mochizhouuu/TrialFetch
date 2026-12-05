@@ -5,8 +5,11 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.putJsonArray
 
 /**
  * Jjaptoon (짭툰) — domain aktif 2026: prod.jjaptoon009.com.
@@ -124,6 +127,75 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
     private fun intOf(data: List<JsonElement>, value: JsonElement?): Int? =
         (resolve(data, value) as? JsonPrimitive)?.intOrNull
 
+    /**
+     * SSR hanya menyisipkan 5 URL bertanda tangan. Situs membuat sisanya
+     * lewat `/api/file/visitsign` dari `dirRan`/`contentDir`/`dirPre` yang
+     * ada di payload Nuxt (chapter 1 = 103 halaman, bukan 5).
+     */
+    private fun imageKeys(data: List<JsonElement>, ord: String): List<String>? {
+        for (v in data) {
+            val o = v as? JsonObject ?: continue
+            if (!o.containsKey("dirRan") || !o.containsKey("contentDir")) continue
+            if (intOf(data, o["ord"])?.toString() != ord) continue
+            var dir = textOf(data, o["contentDir"]).trim().trimEnd('/')
+            if (dir.isEmpty()) continue
+            if (!dir.startsWith("cartoon/")) dir = "cartoon/$dir"
+            val count = intOf(data, o["dirRan"]) ?: continue
+            if (count <= 0 || count > 2000) continue
+            val pre = textOf(data, o["dirPre"]).trim().lowercase().removePrefix(".")
+            val formats = (resolve(data, o["sorParams"]) as? JsonObject)
+                ?.let { resolve(data, it["image_formats"]) as? JsonArray }
+                ?.mapNotNull { (it as? JsonPrimitive)?.content }
+            val exts = if (pre == "mixed" && formats?.size == count) {
+                formats!!
+            } else {
+                List(count) { if (pre in setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "bmp")) pre else "jpg" }
+            }
+            return exts.mapIndexed { i, ext -> "$dir/${i + 1}.$ext" }
+        }
+        return null
+    }
+
+    /** Minta URL bertanda tangan per batch (maks 16 key, sama seperti web). */
+    private suspend fun signedImages(
+        origin: String,
+        keys: List<String>,
+        referer: String
+    ): List<String>? {
+        if (keys.isEmpty()) return null
+        val out = ArrayList<String>(keys.size)
+        for (part in keys.chunked(16)) {
+            val body = buildJsonObject {
+                putJsonArray("keys") { part.forEach { add(it) } }
+            }.toString()
+            val raw = try {
+                http.postJson(
+                    "$origin/api/file/visitsign",
+                    body,
+                    referer = referer,
+                    extraHeaders = mapOf(
+                        "Origin" to origin,
+                        "X-Requested-With" to "XMLHttpRequest",
+                        "Accept-Language" to "ko-KR,ko;q=0.9,en-US;q=0.8"
+                    )
+                )
+            } catch (e: Exception) {
+                return null
+            }
+            val arr = runCatching {
+                val el = json.parseToJsonElement(raw)
+                (el as? JsonArray) ?: (el as? JsonObject)?.get("data") as? JsonArray
+            }.getOrNull() ?: return null
+            if (arr.size != part.size) return null
+            for (el in arr) {
+                val u = (el as? JsonPrimitive)?.content?.takeIf { it.startsWith("http") }
+                    ?: return null
+                out += u
+            }
+        }
+        return out
+    }
+
     /** Ambil daftar chapter dari payload Nuxt (array objek dengan id/ord/name). */
     private fun chaptersFromNuxt(data: List<JsonElement>, origin: String, comicId: String): List<Chapter> {
         val candidates = data.mapNotNull { el ->
@@ -204,14 +276,19 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
                 lastError = e
                 continue
             }
-            val page = parseChapterImages(pageHtml, comicId, ord)
+            val page = parseChapterImages(pageHtml, comicId, ord, pageOrigin)
             if (page != null) return page
             lastError = SourceException("Tidak ada gambar di halaman chapter Jjaptoon.")
         }
         throw lastError ?: SourceException("Chapter Jjaptoon tidak ditemukan")
     }
 
-    private fun parseChapterImages(html: String, comicId: String, ord: String): ChapterPage? {
+    private suspend fun parseChapterImages(
+        html: String,
+        comicId: String,
+        ord: String,
+        origin: String
+    ): ChapterPage? {
         val pageTitle = Regex("""<title[^>]*>([^<]+)</title>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
         val comicTitle = pageTitle.substringBefore(" 무료웹툰").trim()
@@ -219,22 +296,29 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
             .find(pageTitle)?.groupValues?.get(1)?.let { "${it}화" }
             ?: "${ord}화"
 
-        val images = ArrayList<ImageRef>()
+        // Fallback: 5 URL yang memang dirender server (halaman pertama bisa
+        // berupa data: inline). Dipakai kalau endpoint tanda tangan gagal.
+        val fallback = ArrayList<String>()
         for (tag in imgTagRe.findAll(html).map { it.value }) {
             val src = srcRe.find(tag)?.groupValues?.get(1) ?: continue
             val alt = altRe.find(tag)?.groupValues?.get(1) ?: continue
-            // Alt konten berakhir dengan nomor halaman ("... 1화 - 3").
-            // Logo/overlay (alt "짭툰 JJAPTOON") tidak berpola begini.
             if (trailingNumRe.find(alt) == null) continue
             val url = when {
                 src.startsWith("data:image/") -> src
                 src.startsWith("http") -> decodeEntities(src)
-                src.startsWith("/") -> originOf(DEFAULT_ORIGIN) + decodeEntities(src)
+                src.startsWith("/") -> origin + decodeEntities(src)
                 else -> continue
             }
-            images += ImageRef(url, images.size + 1)
+            fallback += url
         }
-        if (images.isEmpty()) return null
+
+        // Jalur utama: minta tanda tangan untuk SEMUA halaman (dirRan),
+        // bukan hanya 5 yang disisipkan SSR.
+        val keys = nuxtData(html)?.let { imageKeys(it, ord) }
+        val signed = keys?.let { signedImages(origin, it, "$origin/reader/$comicId/$ord") }
+        val urls = if (!signed.isNullOrEmpty()) signed else fallback
+        if (urls.isEmpty()) return null
+        val images = urls.mapIndexed { i, u -> ImageRef(u, i + 1) }
         return ChapterPage(
             source = source,
             comicTitle = comicTitle,
