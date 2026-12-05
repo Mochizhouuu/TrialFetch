@@ -10,7 +10,8 @@ Name: web-pastel ledger. Samakan identitas visual dengan Trial Fetch web: kertas
 Diambil dari token CSS web (`frontend/index.html`):
 - Background `#F3EFE9` / `#262322`; surface `#FBF9F5` / `#2F2C2A`; container `#E4DFD6` / `#3C3835`.
 - Teks `#3A3733` / `#D8D2C8`; sekunder disetel ke `#5E5953` / `#A8A198` agar 4.5:1 juga di atas container (nilai CSS asli 4.1:1 / 3.8:1).
-- CTA / primary `#B03636` / `#A83232` dengan teks putih (web: `--cta-red`).
+- `colorScheme.primary` = tinta `#3A3733` / `#D8D2C8` (judul, tab aktif, teks aksen).
+- CTA hanya tombol aksi utama: merah `#B03636` / `#A83232` dengan teks putih (web: `--cta-red`), lewat `ExtraColors.red` / `BrutalButton`. Merah TIDAK dipakai untuk heading, tab, atau label grup.
 - Pastel: pink `#F6C9DB` / `#E9A8C4`, blue `#C3E4F5` / `#8FC8E4`, yellow `#FFEEA8` / `#E8D38A`, green `#BDE5C8` / `#6FA87F`, purple `#DBCBF0` / `#A88FC9`.
 - Status: error `#B03636` / `#E86A6A`.
 

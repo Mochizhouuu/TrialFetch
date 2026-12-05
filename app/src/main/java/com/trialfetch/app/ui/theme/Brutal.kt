@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -100,14 +101,31 @@ fun BrutalButton(
     contentColor: Color = LocalExtraColors.current.onAccent,
     enabled: Boolean = true
 ) {
-    val primary = background == LocalExtraColors.current.yellow
+    val cta = background == LocalExtraColors.current.yellow
     val buttonModifier = modifier.heightIn(min = Space.touch)
-    if (primary) {
-        Button(onClick = onClick, modifier = buttonModifier, enabled = enabled, shape = CardShape) {
+    if (cta) {
+        // CTA memakai --cta-red dari web, bukan colorScheme.primary
+        // (primary dipakai untuk teks/heading, jadi harus berwarna tinta).
+        Button(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = enabled,
+            shape = CardShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = LocalExtraColors.current.red,
+                contentColor = Color.White
+            )
+        ) {
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
     } else {
-        OutlinedButton(onClick = onClick, modifier = buttonModifier, enabled = enabled, shape = CardShape) {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = enabled,
+            shape = CardShape,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
+        ) {
             Text(text, style = MaterialTheme.typography.labelLarge)
         }
     }

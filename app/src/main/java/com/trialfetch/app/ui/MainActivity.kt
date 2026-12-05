@@ -894,9 +894,8 @@ private fun RowScope.BottomTab(
                 style = MaterialTheme.typography.labelSmall
             )
         },
-        // Indikator kuning + konten tinta gelap saat terpilih (abu
-        // terang di atas kuning yang nyaris tak terbaca itu dibuang).
-        // Tak terpilih: ikon redup tapi tetap jelas.
+        // Tab terpilih memakai tinta web sebagai indikator dan teks krem
+        // di atasnya. Tak terpilih: ikon redup tapi tetap jelas.
         colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
             indicatorColor = MaterialTheme.colorScheme.primary,
             selectedIconColor = MaterialTheme.colorScheme.onPrimary,
@@ -1033,7 +1032,7 @@ private fun SeriesRoute(
                 onOpenWeb = {
                     webUrl = vm.repo.seriesPageUrl(infoNow.source, infoNow.comicId)
                 },
-                onRefresh = { vm.openSeriesById(infoNow.source, infoNow.comicId) },
+                onRefresh = { vm.refreshSeriesById(infoNow.source, infoNow.comicId) },
                 onContinue = { ch, page -> vm.openReader(infoNow, ch, page) }
             )
             // Overlay WebView halaman situs asli (tombol globe di header).

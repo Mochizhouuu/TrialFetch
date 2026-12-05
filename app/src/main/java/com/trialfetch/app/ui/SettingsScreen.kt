@@ -375,37 +375,43 @@ private fun SettingAction(
     onClick: () -> Unit,
     enabled: Boolean = true
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = Space.touch)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = Space.sm),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(Space.xs))
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+    Column(Modifier.fillMaxWidth().padding(vertical = Space.sm)) {
+        // Judul & deskripsi memakai lebar penuh. Label aksi tidak boleh
+        // berbagi baris: dulu menyebabkan judul terpotong per kata.
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (enabled) {
-            Spacer(Modifier.widthCompat())
-            Text(
-                actionLabel,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Spacer(Modifier.height(Space.sm))
+            Row(
+                Modifier
+                    .align(Alignment.End)
+                    .clickable(onClick = onClick)
+                    .background(MaterialTheme.colorScheme.surface, SettingShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SettingShape)
+                    .heightIn(min = Space.touch)
+                    .padding(horizontal = Space.md),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    actionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

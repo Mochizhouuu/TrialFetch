@@ -196,9 +196,11 @@ fun SeriesDetailScreen(
                             )
                         }
                         Spacer(Modifier.width(Space.sm))
-                        OutlinedButton(onClick = onToggleBookmark) {
-                            Text(
-                                stringResource(
+                        IconButton(onClick = onToggleBookmark) {
+                            Icon(
+                                if (isBookmarked) Icons.Default.Bookmark
+                                else Icons.Default.BookmarkBorder,
+                                contentDescription = stringResource(
                                     if (isBookmarked) R.string.series_saved else R.string.series_save
                                 )
                             )

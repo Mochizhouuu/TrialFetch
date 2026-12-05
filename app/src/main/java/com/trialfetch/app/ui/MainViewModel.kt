@@ -479,6 +479,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         openSeriesById(result.source, result.comicId)
     }
 
+    /**
+     * Refresh dari halaman series: jangan mengosongkan `_series` dulu.
+     * Kalau gagal, data lama tetap tampil — paling buruk halaman diam,
+     * bukan layar kosong/error seperti pemanggilan openSeriesById.
+     */
+    fun refreshSeriesById(source: com.trialfetch.app.core.Source, comicId: String) {
+        viewModelScope.launch {
+            try {
+                val info = repo.series(source, comicId)
+                _series.value = SeriesUiState(info = info)
+                refreshDownloaded(info)
+            } catch (e: CloudflareChallengeException) {
+                requestCloudflareVerify(e.url) { refreshSeriesById(source, comicId) }
+            } catch (e: Exception) {
+                // Sengaja biarkan SeriesUiState apa adanya: info lama tetap ada.
+            }
+        }
+    }
+
     /** Buka series dari route navigasi (source + id string). */
     fun openSeriesById(source: com.trialfetch.app.core.Source, comicId: String) {
         _series.value = SeriesUiState(loading = true)

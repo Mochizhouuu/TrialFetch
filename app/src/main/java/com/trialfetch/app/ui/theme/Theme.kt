@@ -24,8 +24,10 @@ import androidx.core.view.WindowCompat
  * 4.1:1 terang / 3.8:1 gelap).
  */
 private object Web {
-    val LightPrimary = Color(0xFFB03636)
-    val LightOnPrimary = Color(0xFFFFFFFF)
+    // Primary = tinta web (bukan merah). Merah --cta-red dipakai HANYA
+    // untuk tombol aksi utama lewat ExtraColors.red / BrutalButton.
+    val LightPrimary = Color(0xFF3A3733)
+    val LightOnPrimary = Color(0xFFFBF9F5)
     val LightPrimaryContainer = Color(0xFFF6C9DB)
     val LightOnPrimaryContainer = Color(0xFF3A3733)
     val LightBackground = Color(0xFFF3EFE9)
@@ -36,8 +38,8 @@ private object Web {
     val LightInkSoft = Color(0xFF5E5953)
     val LightError = Color(0xFFB03636)
 
-    val DarkPrimary = Color(0xFFA83232)
-    val DarkOnPrimary = Color(0xFFFFFFFF)
+    val DarkPrimary = Color(0xFFD8D2C8)
+    val DarkOnPrimary = Color(0xFF262322)
     val DarkPrimaryContainer = Color(0xFFC77FA2)
     val DarkOnPrimaryContainer = Color(0xFF2A2724)
     val DarkBackground = Color(0xFF262322)
@@ -160,7 +162,7 @@ fun TrialFetchTheme(
             blue = Color(0xFF8FC8E4),
             green = Color(0xFF6FA87F),
             purple = Color(0xFFA88FC9),
-            red = Web.DarkError,
+            red = Color(0xFFA83232), // --cta-red dark, bukan warna error
             shadow = Color.Transparent,
             titleShadow = Color(0xFF6E2F49),
             bgDot = Color.Transparent,
