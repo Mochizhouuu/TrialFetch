@@ -56,6 +56,7 @@ private object Web {
 data class ExtraColors(
     val card: Color,
     val cardLight: Color,
+    val titleColor: Color,
     val inkSoft: Color,
     val outline: Color,
     val yellow: Color,
@@ -76,6 +77,7 @@ val LocalExtraColors = staticCompositionLocalOf {
     ExtraColors(
         card = Web.LightSurfaceVariant,
         cardLight = Web.LightSurface,
+        titleColor = Web.LightInk,
         inkSoft = Web.LightInkSoft,
         outline = Web.LightOutline,
         yellow = Color(0xFFFFEEA8),
@@ -88,7 +90,7 @@ val LocalExtraColors = staticCompositionLocalOf {
         red = Web.LightPrimary,
         shadow = Color.Transparent,
         titleShadow = Web.LightPrimaryContainer,
-        bgDot = Color.Transparent,
+        bgDot = Color(0x80FFFFFF),
         onAccent = Web.LightInk
     )
 }
@@ -153,6 +155,7 @@ fun TrialFetchTheme(
         ExtraColors(
             card = Web.DarkSurfaceVariant,
             cardLight = Web.DarkSurface,
+            titleColor = Color(0xFFE9A8C4),
             inkSoft = Web.DarkInkSoft,
             outline = Web.DarkOutline,
             yellow = Color(0xFFE8D38A),
@@ -165,13 +168,14 @@ fun TrialFetchTheme(
             red = Color(0xFFA83232), // --cta-red dark, bukan warna error
             shadow = Color.Transparent,
             titleShadow = Color(0xFF6E2F49),
-            bgDot = Color.Transparent,
+            bgDot = Color(0x24FFFFFF),
             onAccent = Web.DarkOnPrimaryContainer
         )
     } else {
         ExtraColors(
             card = Web.LightSurfaceVariant,
             cardLight = Web.LightSurface,
+            titleColor = Web.LightInk,
             inkSoft = Web.LightInkSoft,
             outline = Web.LightOutline,
             yellow = Color(0xFFFFEEA8),
@@ -184,7 +188,7 @@ fun TrialFetchTheme(
             red = Web.LightPrimary,
             shadow = Color.Transparent,
             titleShadow = Web.LightPrimaryContainer,
-            bgDot = Color.Transparent,
+            bgDot = Color(0x80FFFFFF),
             onAccent = Web.LightInk
         )
     }

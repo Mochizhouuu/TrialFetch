@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -50,6 +52,7 @@ import com.trialfetch.app.data.NamingRule
 import com.trialfetch.app.data.OutputMode
 import com.trialfetch.app.data.ReaderMode
 import com.trialfetch.app.data.ThemeMode
+import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
 
 private val SettingShape = RoundedCornerShape(8.dp)
@@ -218,9 +221,8 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
         // Signature: garis aksen pendek di atas label grup (lihat DESIGN.md).
         Box(
             Modifier
-                .width(24.dp)
-                .height(2.dp)
-                .background(MaterialTheme.colorScheme.primary)
+                .size(8.dp)
+                .background(LocalExtraColors.current.pink, RoundedCornerShape(4.dp))
         )
         Spacer(Modifier.height(Space.xs))
         Text(
@@ -363,7 +365,16 @@ private fun SettingSwitch(
             )
         }
         Spacer(Modifier.widthCompat())
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = LocalExtraColors.current.blue,
+                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+            )
+        )
     }
 }
 

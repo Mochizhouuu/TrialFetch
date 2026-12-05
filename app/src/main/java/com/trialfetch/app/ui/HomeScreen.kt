@@ -27,9 +27,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -58,6 +60,7 @@ import com.trialfetch.app.core.Source
 import com.trialfetch.app.data.HistoryEntry
 import com.trialfetch.app.data.QueueItem
 import com.trialfetch.app.data.QueueItemState
+import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
 
 /**
@@ -140,6 +143,7 @@ fun HomeScreen(
             Text(
                 stringResource(R.string.home_title),
                 style = MaterialTheme.typography.titleLarge,
+                color = LocalExtraColors.current.titleColor,
                 modifier = Modifier
                     .weight(1f)
                     .semantics { heading() }
@@ -163,7 +167,14 @@ fun HomeScreen(
                 if (searching) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
-                    IconButton(onClick = onSearch, enabled = query.isNotBlank()) {
+                    IconButton(
+                        onClick = onSearch,
+                        enabled = query.isNotBlank(),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            containerColor = LocalExtraColors.current.blue,
+                            contentColor = LocalExtraColors.current.onAccent
+                        )
+                    ) {
                         Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_label))
                     }
                 }
@@ -243,13 +254,31 @@ fun HomeScreen(
 
 @Composable
 private fun SourceChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    // Sumber aktif memakai pink pastel seperti chip "Semua sumber" di web;
+    // yang tidak aktif tetap outline dengan teks tinta.
+    val pill = RoundedCornerShape(24.dp)
     val chip = Modifier.heightIn(min = Space.touch)
     if (selected) {
-        androidx.compose.material3.Button(onClick = onClick, modifier = chip) {
+        androidx.compose.material3.Button(
+            onClick = onClick,
+            modifier = chip,
+            shape = pill,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = LocalExtraColors.current.pink,
+                contentColor = LocalExtraColors.current.onAccent
+            )
+        ) {
             Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     } else {
-        androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = chip) {
+        androidx.compose.material3.OutlinedButton(
+            onClick = onClick,
+            modifier = chip,
+            shape = pill,
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurface
+            )
+        ) {
             Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }

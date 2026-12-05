@@ -13,6 +13,7 @@ Diambil dari token CSS web (`frontend/index.html`):
 - `colorScheme.primary` = tinta `#3A3733` / `#D8D2C8` (judul, tab aktif, teks aksen).
 - CTA hanya tombol aksi utama: merah `#B03636` / `#A83232` dengan teks putih (web: `--cta-red`), lewat `ExtraColors.red` / `BrutalButton`. Merah TIDAK dipakai untuk heading, tab, atau label grup.
 - Pastel: pink `#F6C9DB` / `#E9A8C4`, blue `#C3E4F5` / `#8FC8E4`, yellow `#FFEEA8` / `#E8D38A`, green `#BDE5C8` / `#6FA87F`, purple `#DBCBF0` / `#A88FC9`.
+- Pastel harus TERLIHAT, bukan hanya token: judul aplikasi pink di dark (ink di light, seperti web), chip sumber aktif pink, tombol ikon pencarian biru, switch biru, titik grup pengaturan pink, dan dot-grid latar dari `bgDot`. Merah tetap hanya CTA.
 - Status: error `#B03636` / `#E86A6A`.
 
 ## Type

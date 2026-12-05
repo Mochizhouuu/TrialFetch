@@ -20,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
@@ -46,7 +48,26 @@ fun PolkaDotBackground(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    Box(modifier.background(MaterialTheme.colorScheme.background)) { content() }
+    // Dot grid mengikuti `--bg-dot` web: putih transparan di atas krem
+    // (light) dan dark, bukan warna baru.
+    val dots = LocalExtraColors.current.bgDot
+    Box(
+        modifier
+            .background(MaterialTheme.colorScheme.background)
+            .drawBehind {
+                val step = 24.dp.toPx()
+                val radius = 1.5.dp.toPx()
+                var y = step / 2
+                while (y < size.height) {
+                    var x = step / 2
+                    while (x < size.width) {
+                        drawCircle(color = dots, radius = radius, center = Offset(x, y))
+                        x += step
+                    }
+                    y += step
+                }
+            }
+    ) { content() }
 }
 
 @Composable
