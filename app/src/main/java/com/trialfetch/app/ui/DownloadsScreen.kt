@@ -101,7 +101,7 @@ fun DownloadsScreen(
                         Text(
                             stringResource(R.string.downloads_empty),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -133,12 +133,12 @@ private fun androidx.compose.foundation.layout.RowScope.StateCounter(
         Text(
             "$value",
             style = MaterialTheme.typography.headlineMedium,
-            color = LocalExtraColors.current.ink
+            color = LocalExtraColors.current.onAccent
         )
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = LocalExtraColors.current.inkSoft
+            color = LocalExtraColors.current.onAccent
         )
     }
 }

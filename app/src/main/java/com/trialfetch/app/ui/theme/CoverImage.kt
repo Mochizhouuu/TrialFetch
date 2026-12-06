@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,10 +44,11 @@ fun CoverImage(
         contentAlignment = Alignment.Center
     ) {
         val fallback: @Composable () -> Unit = {
-            Text(
-                text = title.take(1).uppercase(),
-                style = MaterialTheme.typography.titleLarge,
-                color = extra.ink
+            Icon(
+                Icons.Default.Image,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(0.45f),
+                tint = extra.ink
             )
         }
         if (url.isNullOrBlank()) {

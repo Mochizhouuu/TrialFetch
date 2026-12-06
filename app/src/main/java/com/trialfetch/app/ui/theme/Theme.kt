@@ -28,7 +28,7 @@ private object Ledger {
     val LightInk = Color(0xFF2E2B28)
     val LightInkSoft = Color(0xFF5E5953)
     val LightOutline = Color(0xFFBFB8AC)
-    val LightCta = Color(0xFFB03636)
+    val LightCta = Color(0xFFB85A5A)
     val LightError = Color(0xFFB03636)
 
     val DarkBackground = Color(0xFF1F1C1B)
@@ -37,7 +37,7 @@ private object Ledger {
     val DarkInk = Color(0xFFEDE7DC)
     val DarkInkSoft = Color(0xFFBDB6AB)
     val DarkOutline = Color(0xFF5A544E)
-    val DarkCta = Color(0xFFC94444)
+    val DarkCta = Color(0xFFB85A5A)
     val DarkError = Color(0xFFE86A6A)
     val DarkShadow = Color(0xFF0F0D0C)
 }

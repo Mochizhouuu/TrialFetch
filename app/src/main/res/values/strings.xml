@@ -32,6 +32,8 @@
     <string name="settings_section_display">Tampilan</string>
     <string name="settings_section_reader">Reader</string>
     <string name="settings_section_about">Tentang</string>
+    <string name="settings_backup_short">Cadangkan</string>
+    <string name="settings_restore_short">Pulihkan</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_reader_mode">Mode baca</string>
     <string name="settings_reader_hint">Berlaku untuk semua chapter. Bisa diganti sementara dari bilah reader.</string>

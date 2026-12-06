@@ -155,14 +155,16 @@ fun SettingsScreen(
         SettingsGroup(stringResource(R.string.settings_section_data)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 BrutalButton(
-                    text = stringResource(R.string.settings_backup),
+                    text = stringResource(R.string.settings_backup_short),
                     onClick = onExportBackup,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    background = LocalExtraColors.current.card
                 )
                 BrutalButton(
-                    text = stringResource(R.string.settings_restore),
+                    text = stringResource(R.string.settings_restore_short),
                     onClick = onImportBackup,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    background = LocalExtraColors.current.card
                 )
             }
             SettingAction(

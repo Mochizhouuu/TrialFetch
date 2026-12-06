@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -56,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -146,25 +148,6 @@ fun SeriesDetailScreen(
                         Spacer(Modifier.width(Space.md))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                info.title,
-                                style = MaterialTheme.typography.titleLarge,
-                                maxLines = 4,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.pointerInput(info.title) {
-                                    detectTapGestures(onLongPress = {
-                                        val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
-                                            as android.content.ClipboardManager
-                                        cm.setPrimaryClip(
-                                            android.content.ClipData.newPlainText("judul komik", info.title)
-                                        )
-                                        android.widget.Toast.makeText(
-                                            ctx, R.string.title_copied, android.widget.Toast.LENGTH_SHORT
-                                        ).show()
-                                    })
-                                }
-                            )
-                            Spacer(Modifier.height(Space.sm))
-                            Text(
                                 listOfNotNull(
                                     info.source.displayName,
                                     info.author.takeIf { it.isNotBlank() },
@@ -182,29 +165,29 @@ fun SeriesDetailScreen(
                         }
                     }
                     Spacer(Modifier.height(Space.md))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onToggleBookmark) {
-                            Icon(
-                                if (isBookmarked) Icons.Default.Bookmark
-                                else Icons.Default.BookmarkBorder,
-                                contentDescription = stringResource(
-                                    if (isBookmarked) R.string.series_saved else R.string.series_save
-                                )
-                            )
-                        }
-                        Spacer(Modifier.width(Space.sm))
-                        IconButton(onClick = onOpenWeb) {
-                            Icon(
-                                Icons.Default.Public,
-                                contentDescription = stringResource(R.string.series_open_web)
-                            )
-                        }
-                        IconButton(onClick = onRefresh) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = stringResource(R.string.series_refresh)
-                            )
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.sm)
+                    ) {
+                        SeriesIconButton(
+                            icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                            description = stringResource(
+                                if (isBookmarked) R.string.series_saved else R.string.series_save
+                            ),
+                            tint = if (isBookmarked) LocalExtraColors.current.pink
+                            else MaterialTheme.colorScheme.onSurface,
+                            onClick = onToggleBookmark
+                        )
+                        SeriesIconButton(
+                            icon = Icons.Default.Public,
+                            description = stringResource(R.string.series_open_web),
+                            onClick = onOpenWeb
+                        )
+                        SeriesIconButton(
+                            icon = Icons.Default.Refresh,
+                            description = stringResource(R.string.series_refresh),
+                            onClick = onRefresh
+                        )
                     }
                     if (info.synopsis.isNotBlank()) {
                         Spacer(Modifier.height(Space.md))
@@ -421,6 +404,26 @@ private fun hasProgress(lastRead: HistoryEntry?, lastChapter: Chapter?): Boolean
     lastRead != null && lastChapter != null
 
 @Composable
+private fun SeriesIconButton(
+    icon: ImageVector,
+    description: String,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    onClick: () -> Unit
+) {
+    val extra = LocalExtraColors.current
+    Box(
+        Modifier
+            .size(56.dp)
+            .background(extra.card, CircleShape)
+            .border(1.5.dp, extra.ink, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(24.dp))
+    }
+}
+
+@Composable
 private fun ChapterLine(
     title: String,
     number: String,
@@ -484,10 +487,10 @@ private fun ChapterLine(
                         modifier = Modifier.size(24.dp)
                     )
                     readText != null && !selecting -> Box(
-                        Modifier.size(width = 20.dp, height = 6.dp).background(extra.blue)
+                        Modifier.size(10.dp).background(extra.blue, CircleShape)
                     )
                     !selecting -> Box(
-                        Modifier.size(10.dp).background(extra.yellow, androidx.compose.foundation.shape.CircleShape)
+                        Modifier.size(10.dp).background(extra.yellow, CircleShape)
                     )
                 }
             }

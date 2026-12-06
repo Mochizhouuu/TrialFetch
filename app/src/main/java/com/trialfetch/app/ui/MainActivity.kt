@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
@@ -95,7 +96,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -853,9 +857,18 @@ private fun RowScope.BottomTab(
         label = "tabIconColor"
     )
     val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.15f else 1f,
+        targetValue = if (selected) 1.2f else 1f,
         animationSpec = tween(200),
         label = "tabIconScale"
+    )
+    // Gerakan kecil saat tab dipilih: ikon "meloncat" 4dp lalu kembali.
+    val iconLift by animateDpAsState(
+        targetValue = if (selected) (-4).dp else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "tabIconLift"
     )
     NavigationBarItem(
         selected = selected,
@@ -866,10 +879,12 @@ private fun RowScope.BottomTab(
                     icon,
                     contentDescription = label,
                     tint = iconColor,
-                    modifier = Modifier.graphicsLayer(
-                        scaleX = iconScale,
-                        scaleY = iconScale
-                    )
+                    modifier = Modifier
+                        .offset(y = iconLift)
+                        .graphicsLayer(
+                            scaleX = iconScale,
+                            scaleY = iconScale
+                        )
                 )
             }
             if (badgeCount > 0) {
