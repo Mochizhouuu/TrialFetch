@@ -1,6 +1,7 @@
 package com.trialfetch.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +65,10 @@ import com.trialfetch.app.core.SeriesInfo
 import com.trialfetch.app.data.ComicRepository
 import com.trialfetch.app.data.DownloadProgress
 import com.trialfetch.app.data.HistoryEntry
+import com.trialfetch.app.ui.theme.BrutalButton
+import com.trialfetch.app.ui.theme.BrutalCard
 import com.trialfetch.app.ui.theme.CoverImage
+import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
 
 /**
@@ -179,22 +183,6 @@ fun SeriesDetailScreen(
                     }
                     Spacer(Modifier.height(Space.md))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = {
-                            if (hasProgress(lastRead, lastChapter)) {
-                                lastChapter?.let { onContinue(it, lastRead?.page ?: 0) }
-                            } else {
-                                info.chapters.firstOrNull()?.let(onRead)
-                            }
-                        }) {
-                            Text(
-                                stringResource(
-                                    if (hasProgress(lastRead, lastChapter)) R.string.series_continue
-                                    else R.string.series_start_read
-                                ),
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
-                        Spacer(Modifier.width(Space.sm))
                         IconButton(onClick = onToggleBookmark) {
                             Icon(
                                 if (isBookmarked) Icons.Default.Bookmark
@@ -380,6 +368,9 @@ fun SeriesDetailScreen(
                     (chapterToken != null && downloadedKey.any { it.contains(chapterToken) })
                 ChapterLine(
                     title = chapter.title,
+                    number = (chapter.chapterNumber
+                        ?: Regex("""\d+""").find(chapter.title)?.value?.toIntOrNull())?.toString()
+                        ?: chapter.title,
                     busy = busy,
                     downloaded = downloaded,
                     readText = entry?.let {
@@ -398,6 +389,31 @@ fun SeriesDetailScreen(
                 )
             }
         }
+        // Satu CTA merah yang selalu terlihat (sticky) di bawah daftar.
+        val continueChapter = if (hasProgress(lastRead, lastChapter)) lastChapter
+        else info.chapters.firstOrNull()
+        if (continueChapter != null) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(2.dp, LocalExtraColors.current.ink)
+                    .padding(horizontal = Space.lg, vertical = Space.sm)
+            ) {
+                BrutalButton(
+                    text = stringResource(
+                        if (hasProgress(lastRead, lastChapter)) R.string.series_continue
+                        else R.string.series_start_read
+                    ),
+                    onClick = {
+                        if (hasProgress(lastRead, lastChapter)) {
+                            onContinue(continueChapter, lastRead?.page ?: 0)
+                        } else onRead(continueChapter)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
     }
 }
 
@@ -407,6 +423,7 @@ private fun hasProgress(lastRead: HistoryEntry?, lastChapter: Chapter?): Boolean
 @Composable
 private fun ChapterLine(
     title: String,
+    number: String,
     busy: Boolean,
     downloaded: Boolean,
     readText: String?,
@@ -416,46 +433,70 @@ private fun ChapterLine(
     onRead: () -> Unit,
     onDownload: () -> Unit
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 72.dp)
-            .clickable { if (selecting) onToggleSelect() else onRead() }
-            .padding(vertical = Space.sm),
-        verticalAlignment = Alignment.CenterVertically
+    val extra = LocalExtraColors.current
+    BrutalCard(
+        modifier = Modifier.fillMaxWidth(),
+        shadowOffset = 2.dp,
+        contentPadding = PaddingValues(horizontal = Space.md, vertical = Space.sm),
+        onClick = { if (selecting) onToggleSelect() else onRead() }
     ) {
-        if (selecting) {
-            Checkbox(checked = selected, onCheckedChange = { onToggleSelect() })
-            Spacer(Modifier.width(Space.xs))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val detail = listOfNotNull(
-                readText,
-                if (downloaded && !busy) stringResource(R.string.series_downloaded) else null
-            ).joinToString(" · ")
-            if (detail.isNotBlank()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selecting) {
+                Checkbox(checked = selected, onCheckedChange = { onToggleSelect() })
+                Spacer(Modifier.width(Space.xs))
+            }
+            Column(Modifier.weight(1f)) {
                 Text(
-                    detail,
+                    stringResource(R.string.chapter_with_number, number),
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    title,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val detail = listOfNotNull(
+                    readText,
+                    if (downloaded && !busy) stringResource(R.string.series_downloaded) else null
+                ).joinToString(" · ")
+                if (detail.isNotBlank()) {
+                    Text(
+                        detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-        }
-        Spacer(Modifier.width(Space.sm))
-        Box(Modifier.size(Space.touch), contentAlignment = Alignment.Center) {
-            when {
-                busy -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                downloaded && !selecting -> Icon(
-                    Icons.Default.Check,
-                    contentDescription = stringResource(R.string.series_downloaded),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp)
-                )
-                !selecting -> IconButton(onClick = onDownload) {
-                    Icon(Icons.Default.Download, contentDescription = stringResource(R.string.series_download, title))
+            Spacer(Modifier.width(Space.sm))
+            Box(Modifier.size(Space.touch), contentAlignment = Alignment.Center) {
+                when {
+                    busy -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    downloaded && !selecting -> Icon(
+                        Icons.Default.Check,
+                        contentDescription = stringResource(R.string.series_downloaded),
+                        tint = extra.green,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    readText != null && !selecting -> Box(
+                        Modifier.size(width = 20.dp, height = 6.dp).background(extra.blue)
+                    )
+                    !selecting -> Box(
+                        Modifier.size(10.dp).background(extra.yellow, androidx.compose.foundation.shape.CircleShape)
+                    )
+                }
+            }
+            if (!selecting && !busy && !downloaded) {
+                IconButton(onClick = onDownload) {
+                    Icon(
+                        Icons.Default.Download,
+                        contentDescription = stringResource(R.string.series_download, title)
+                    )
                 }
             }
         }
