@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -32,7 +33,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.trialfetch.app.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -86,6 +92,29 @@ fun PolkaDotBackground(
                 }
             }
     ) { content() }
+}
+
+/** Wordmark merek: "Trial" pink, "Fetch" ungu. Hanya untuk beranda/splash. */
+@Composable
+fun BrandWordmark(modifier: Modifier = Modifier) {
+    val extra = LocalExtraColors.current
+    val baloo = FontFamily(Font(R.font.baloo2_bold))
+    Row(modifier, verticalAlignment = Alignment.Bottom) {
+        Text(
+            "Trial",
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = baloo, fontWeight = FontWeight.Bold, fontSize = 28.sp
+            ),
+            color = extra.pink
+        )
+        Text(
+            "Fetch",
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = baloo, fontWeight = FontWeight.Bold, fontSize = 28.sp
+            ),
+            color = extra.purple
+        )
+    }
 }
 
 @Composable

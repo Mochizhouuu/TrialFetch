@@ -10,6 +10,8 @@
     <string name="storage_warning">Izin penyimpanan belum diberikan. Unduhan tidak bisa ditulis ke folder Download.</string>
     <string name="search_limited">Pencarian %1$s sering dibatasi server. Buka dari URL langsung bila gagal.</string>
     <string name="section_continue">Lanjut baca</string>
+    <string name="chapter_with_number">Chapter %1$s</string>
+    <string name="page_of_total">Hal %1$d dari %2$d</string>
     <string name="section_sources">Sumber</string>
     <string name="section_downloads">Unduhan terbaru</string>
     <string name="empty_home">Belum ada aktivitas. Cari judul untuk mulai.</string>

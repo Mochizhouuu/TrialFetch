@@ -78,12 +78,7 @@ fun SettingsScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = Space.lg, vertical = Space.lg)
     ) {
-        Text(
-            stringResource(R.string.settings_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() }
-        )
-        Spacer(Modifier.height(Space.lg))
+        Spacer(Modifier.height(Space.sm))
 
         SettingsGroup(stringResource(R.string.settings_section_display)) {
             SettingChoice(

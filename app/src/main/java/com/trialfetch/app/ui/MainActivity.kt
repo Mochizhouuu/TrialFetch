@@ -409,9 +409,10 @@ fun AppRoot(
                         titleContentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     title = {
-                        com.trialfetch.app.ui.theme.BrutalTitle(
+                        if (route == null || route == Routes.HOME) {
+                            com.trialfetch.app.ui.theme.BrandWordmark()
+                        } else com.trialfetch.app.ui.theme.BrutalTitle(
                             text = when {
-                                route == null || route == Routes.HOME -> "Trial Fetch"
                                 route.startsWith(Routes.SERIES) -> series?.title ?: "Series"
                                 route == Routes.SAVED -> "Tersimpan"
                                 route == Routes.HISTORY -> "Riwayat"
@@ -846,7 +847,7 @@ private fun RowScope.BottomTab(
     badgeCount: Int = 0
 ) {
     val iconColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onPrimary
+        targetValue = if (selected) com.trialfetch.app.ui.theme.LocalExtraColors.current.ink
         else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(200),
         label = "tabIconColor"
@@ -891,15 +892,17 @@ private fun RowScope.BottomTab(
                 label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelSmall
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                )
             )
         },
         // Tab terpilih memakai tinta web sebagai indikator dan teks krem
         // di atasnya. Tak terpilih: ikon redup tapi tetap jelas.
         colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-            indicatorColor = MaterialTheme.colorScheme.primary,
-            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.pink,
+            selectedIconColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.ink,
+            selectedTextColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.ink,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
         )

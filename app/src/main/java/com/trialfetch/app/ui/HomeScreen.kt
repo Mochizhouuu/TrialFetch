@@ -1,6 +1,7 @@
 package com.trialfetch.app.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,6 +62,8 @@ import com.trialfetch.app.core.Source
 import com.trialfetch.app.data.HistoryEntry
 import com.trialfetch.app.data.QueueItem
 import com.trialfetch.app.data.QueueItemState
+import com.trialfetch.app.ui.theme.BrutalButton
+import com.trialfetch.app.ui.theme.BrutalCard
 import com.trialfetch.app.ui.theme.CoverImage
 import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
@@ -141,14 +145,7 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
         Spacer(Modifier.height(Space.lg))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.home_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = LocalExtraColors.current.titleColor,
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { heading() }
-            )
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = { showUrlDialog = true }) {
                 Text(stringResource(R.string.open_url))
             }
@@ -189,16 +186,26 @@ fun HomeScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(Space.sm))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(Space.sm)
-        ) {
-            SourceChip(stringResource(R.string.all_sources), allSelected, onAllSources)
-            sources.forEach { s ->
-                SourceChip(s.displayName, !allSelected && source == s, { onSourceChange(s) })
+        Box(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Space.sm)
+            ) {
+                SourceChip(stringResource(R.string.all_sources), allSelected, onAllSources)
+                sources.forEach { s ->
+                    SourceChip(s.displayName, !allSelected && source == s, { onSourceChange(s) })
+                }
             }
+            // Petunjuk bahwa baris bisa digeser (24dp, bukan dekorasi).
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(24.dp)
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
+            )
         }
         if (query.isNotBlank() || results.isNotEmpty() || error != null) {
             TextButton(onClick = onReset) {
@@ -242,7 +249,10 @@ fun HomeScreen(
                 }
                 if (recent.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.section_continue)) }
-                    items(recent, key = { it.key() }) { h -> HistoryRow(h) { onOpenHistory(h) } }
+                    item { ContinueCard(recent.first()) { onOpenHistory(recent.first()) } }
+                    items(recent.drop(1), key = { it.key() }) { h ->
+                        HistoryRow(h) { onOpenHistory(h) }
+                    }
                 }
                 if (doneDownloads.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.section_downloads)) }
@@ -292,6 +302,56 @@ private fun SectionLabel(text: String) {
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(bottom = Space.sm).semantics { heading() }
     )
+}
+
+@Composable
+private fun ContinueCard(entry: HistoryEntry, onContinue: () -> Unit) {
+    val extra = LocalExtraColors.current
+    val number = Regex("""\d+""").find(entry.chapterTitle)?.value ?: entry.chapterTitle
+    BrutalCard(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CoverImage(
+                url = entry.coverUrl,
+                title = entry.title,
+                contentDescription = null,
+                modifier = Modifier.size(width = 72.dp, height = 96.dp)
+            )
+            Spacer(Modifier.width(Space.md))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    entry.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    stringResource(R.string.chapter_with_number, number),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(Space.sm))
+                LinearProgressIndicator(
+                    progress = { entry.fraction ?: 0f },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    color = extra.blue,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    stringResource(R.string.page_of_total, entry.page, entry.totalPages),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(Space.sm))
+                BrutalButton(
+                    text = stringResource(R.string.series_continue),
+                    onClick = onContinue,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
 }
 
 @Composable

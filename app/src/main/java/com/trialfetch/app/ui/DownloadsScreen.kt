@@ -61,11 +61,6 @@ fun DownloadsScreen(
 
     Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
         Spacer(Modifier.height(Space.md))
-        Text(
-            stringResource(R.string.downloads_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() }
-        )
         Spacer(Modifier.height(Space.sm))
         Text(
             stringResource(R.string.downloads_summary, active, queued, done),

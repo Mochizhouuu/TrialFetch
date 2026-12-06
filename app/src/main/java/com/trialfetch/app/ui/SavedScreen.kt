@@ -57,11 +57,6 @@ fun SavedScreen(
 ) {
     Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
         Spacer(Modifier.height(Space.md))
-        Text(
-            stringResource(R.string.saved_title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() }
-        )
         Spacer(Modifier.height(Space.sm))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
