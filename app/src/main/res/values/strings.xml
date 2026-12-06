@@ -30,6 +30,8 @@
     <!-- Pengaturan -->
     <string name="settings_title">Pengaturan</string>
     <string name="settings_section_display">Tampilan</string>
+    <string name="settings_section_reader">Reader</string>
+    <string name="settings_section_about">Tentang</string>
     <string name="settings_theme">Tema</string>
     <string name="settings_reader_mode">Mode baca</string>
     <string name="settings_reader_hint">Berlaku untuk semua chapter. Bisa diganti sementara dari bilah reader.</string>
@@ -75,6 +77,9 @@
     <!-- Unduhan -->
     <string name="downloads_title">Unduhan</string>
     <string name="downloads_summary">Berjalan %1$d · antre %2$d · selesai %3$d</string>
+    <string name="downloads_state_running">Berjalan</string>
+    <string name="downloads_state_queued">Antre</string>
+    <string name="downloads_state_done">Selesai</string>
     <string name="downloads_pause">Jeda semua</string>
     <string name="downloads_resume">Lanjutkan</string>
     <string name="downloads_clear">Bersihkan selesai</string>

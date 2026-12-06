@@ -41,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.trialfetch.app.R
 import com.trialfetch.app.data.SavedSeries
+import com.trialfetch.app.ui.theme.BrutalCard
 import com.trialfetch.app.ui.theme.CoverImage
+import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
 
 /** Tersimpan: grid sampul agar berbeda dari daftar pada layar lain. */
@@ -88,15 +90,16 @@ fun SavedScreen(
         Spacer(Modifier.height(Space.sm))
 
         if (items.isEmpty()) {
-            Text(
-                stringResource(R.string.saved_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = Space.xxl)
-            )
+            BrutalCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.saved_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 128.dp),
+            columns = GridCells.Fixed(2),
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(vertical = Space.md),
             horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -122,7 +125,11 @@ private fun SavedTile(
     onClick: () -> Unit,
     onRemove: () -> Unit
 ) {
-    Column(Modifier.clickable(onClick = onClick)) {
+    BrutalCard(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(Space.sm),
+        onClick = onClick
+    ) {
         Box {
             CoverImage(
                 url = series.coverUrl,
@@ -136,7 +143,7 @@ private fun SavedTile(
                 onClick = onRemove,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(32.dp)
+                    .size(Space.touch)
             ) {
                 Icon(
                     Icons.Default.Close,
@@ -148,10 +155,10 @@ private fun SavedTile(
                 Text(
                     stringResource(R.string.saved_new_badge),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary,
+                    color = LocalExtraColors.current.ink,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                        .background(LocalExtraColors.current.yellow, RoundedCornerShape(4.dp))
                         .padding(horizontal = Space.sm, vertical = Space.xs)
                 )
             }

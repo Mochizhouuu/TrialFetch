@@ -339,7 +339,7 @@ private fun ContinueCard(entry: HistoryEntry, onContinue: () -> Unit) {
                 )
                 Spacer(Modifier.height(Space.xs))
                 Text(
-                    stringResource(R.string.page_of_total, entry.page, entry.totalPages),
+                    stringResource(R.string.page_of_total, entry.page + 1, entry.totalPages),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

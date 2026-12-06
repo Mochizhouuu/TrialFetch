@@ -2033,11 +2033,11 @@ private fun ReaderScreen(
                                 },
                                 valueRange = 0f..(list.size - 1).coerceAtLeast(1).toFloat(),
                                 steps = (list.size - 2).coerceAtLeast(0),
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().height(6.dp),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                                    thumbColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.blue,
+                                    activeTrackColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.blue,
+                                    inactiveTrackColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.outline
                                 )
                             )
                             Spacer(Modifier.height(4.dp))

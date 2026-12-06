@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.trialfetch.app.R
 import com.trialfetch.app.data.QueueItem
 import com.trialfetch.app.data.QueueItemState
+import com.trialfetch.app.ui.theme.BrutalCard
+import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
 
 /**
@@ -62,19 +64,22 @@ fun DownloadsScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
         Spacer(Modifier.height(Space.md))
         Spacer(Modifier.height(Space.sm))
-        Text(
-            stringResource(R.string.downloads_summary, active, queued, done),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        val extra = LocalExtraColors.current
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            StateCounter(stringResource(R.string.downloads_state_running), active, extra.purple)
+            StateCounter(stringResource(R.string.downloads_state_queued), queued, extra.yellow)
+            StateCounter(stringResource(R.string.downloads_state_done), done, extra.green)
+        }
         Spacer(Modifier.height(Space.md))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = if (queuePaused) onResumeAll else onPauseAll) {
-                Text(
-                    stringResource(
-                        if (queuePaused) R.string.downloads_resume else R.string.downloads_pause
+            if (active + queued > 0) {
+                TextButton(onClick = if (queuePaused) onResumeAll else onPauseAll) {
+                    Text(
+                        stringResource(
+                            if (queuePaused) R.string.downloads_resume else R.string.downloads_pause
+                        )
                     )
-                )
+                }
             }
             Spacer(Modifier.weight(1f))
             if (done > 0) {
@@ -92,12 +97,13 @@ fun DownloadsScreen(
         ) {
             if (queueItems.isEmpty()) {
                 item {
-                    Text(
-                        stringResource(R.string.downloads_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Space.xxl)
-                    )
+                    BrutalCard(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.downloads_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             items(queueItems, key = { it.id }) { item ->
@@ -109,6 +115,31 @@ fun DownloadsScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.StateCounter(
+    label: String,
+    value: Int,
+    color: androidx.compose.ui.graphics.Color
+) {
+    BrutalCard(
+        modifier = Modifier.weight(1f),
+        background = color,
+        shadowOffset = 0.dp,
+        contentPadding = PaddingValues(Space.sm)
+    ) {
+        Text(
+            "$value",
+            style = MaterialTheme.typography.headlineMedium,
+            color = LocalExtraColors.current.ink
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalExtraColors.current.inkSoft
+        )
     }
 }
 

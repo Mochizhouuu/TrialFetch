@@ -3,6 +3,7 @@ package com.trialfetch.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -52,6 +54,7 @@ import com.trialfetch.app.data.NamingRule
 import com.trialfetch.app.data.OutputMode
 import com.trialfetch.app.data.ReaderMode
 import com.trialfetch.app.data.ThemeMode
+import com.trialfetch.app.ui.theme.BrutalButton
 import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
 
@@ -87,6 +90,9 @@ fun SettingsScreen(
                 options = ThemeMode.entries.map { it.label },
                 selectedIndex = ThemeMode.entries.indexOf(settings.themeMode)
             ) { i -> onChange(settings.copy(themeMode = ThemeMode.entries[i])) }
+        }
+
+        SettingsGroup(stringResource(R.string.settings_section_reader)) {
             SettingChoice(
                 title = stringResource(R.string.settings_reader_mode),
                 description = stringResource(R.string.settings_reader_mode_desc),
@@ -148,18 +154,18 @@ fun SettingsScreen(
         }
 
         SettingsGroup(stringResource(R.string.settings_section_data)) {
-            SettingAction(
-                title = stringResource(R.string.settings_backup),
-                description = stringResource(R.string.settings_backup_desc),
-                actionLabel = stringResource(R.string.settings_backup),
-                onClick = onExportBackup
-            )
-            SettingAction(
-                title = stringResource(R.string.settings_restore),
-                description = stringResource(R.string.settings_restore_desc),
-                actionLabel = stringResource(R.string.settings_restore),
-                onClick = onImportBackup
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                BrutalButton(
+                    text = stringResource(R.string.settings_backup),
+                    onClick = onExportBackup,
+                    modifier = Modifier.weight(1f)
+                )
+                BrutalButton(
+                    text = stringResource(R.string.settings_restore),
+                    onClick = onImportBackup,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             SettingAction(
                 title = stringResource(R.string.settings_manage_title),
                 description = stringResource(
@@ -171,7 +177,7 @@ fun SettingsScreen(
             )
         }
 
-        SettingsGroup(stringResource(R.string.settings_section_diagnostics)) {
+        SettingsGroup(stringResource(R.string.settings_section_about)) {
             SettingAction(
                 title = stringResource(R.string.settings_run),
                 description = stringResource(R.string.settings_diagnostics_hint),
@@ -192,6 +198,12 @@ fun SettingsScreen(
                     }
                 )
             }
+            Spacer(Modifier.height(Space.sm))
+            Text(
+                stringResource(R.string.settings_build, BuildConfig.VERSION_CODE),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         Spacer(Modifier.height(Space.lg))
@@ -200,12 +212,6 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = Space.touch),
             shape = SettingShape
         ) { Text(stringResource(R.string.settings_reset)) }
-        Spacer(Modifier.height(Space.sm))
-        Text(
-            stringResource(R.string.settings_build, BuildConfig.VERSION_CODE),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
         Spacer(Modifier.height(Space.xl))
     }
 }

@@ -28,8 +28,11 @@ data class HistoryEntry(
     fun key(): String = "${source.id}::$comicId"
 
     /** 0..1, atau null bila total tidak diketahui. */
+    /** Halaman reader indeksnya 0-based; tampilan dan progres pakai 1-based. */
     val fraction: Float?
-        get() = if (totalPages > 0) (page.coerceIn(0, totalPages).toFloat() / totalPages) else null
+        get() = if (totalPages > 0) {
+            ((page + 1).coerceIn(1, totalPages).toFloat() / totalPages)
+        } else null
 
     fun toJson(): JSONObject = JSONObject()
         .put("source", source.id)

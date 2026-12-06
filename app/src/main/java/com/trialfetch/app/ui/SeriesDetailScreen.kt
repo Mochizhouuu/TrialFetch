@@ -374,7 +374,7 @@ fun SeriesDetailScreen(
                     busy = busy,
                     downloaded = downloaded,
                     readText = entry?.let {
-                        if (it.totalPages > 0) stringResource(R.string.series_read_pages, it.page, it.totalPages)
+                        if (it.totalPages > 0) stringResource(R.string.series_read_pages, it.page + 1, it.totalPages)
                         else stringResource(R.string.series_read_last, it.chapterTitle)
                     },
                     selecting = selecting,

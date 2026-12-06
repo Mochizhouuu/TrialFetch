@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.trialfetch.app.R
 import com.trialfetch.app.data.HistoryEntry
+import com.trialfetch.app.ui.theme.BrutalCard
 import com.trialfetch.app.ui.theme.CoverImage
 import com.trialfetch.app.ui.theme.Space
 
@@ -95,14 +96,12 @@ private fun HistoryRow(
     onClick: () -> Unit,
     onRemove: () -> Unit
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = Space.touch + Space.lg)
-            .clickable(onClick = onClick)
-            .padding(vertical = Space.md),
-        verticalAlignment = Alignment.CenterVertically
+    BrutalCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        contentPadding = PaddingValues(Space.md)
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
         CoverImage(
             url = entry.coverUrl,
             title = entry.title,
@@ -128,8 +127,8 @@ private fun HistoryRow(
                 Spacer(Modifier.height(Space.sm))
                 val pct = entry.fraction?.let { (it * 100).toInt().coerceIn(0, 100) }
                 Text(
-                    if (pct != null) stringResource(R.string.pages_progress, entry.page, entry.totalPages, pct)
-                    else stringResource(R.string.pages_progress_short, entry.page, entry.totalPages),
+                    if (pct != null) stringResource(R.string.pages_progress, entry.page + 1, entry.totalPages, pct)
+                    else stringResource(R.string.pages_progress_short, entry.page + 1, entry.totalPages),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -143,6 +142,7 @@ private fun HistoryRow(
         Spacer(Modifier.width(Space.sm))
         IconButton(onClick = onRemove) {
             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.history_remove))
+        }
         }
     }
 }
