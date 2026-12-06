@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.trialfetch.app.R
 import com.trialfetch.app.data.SavedSeries
+import com.trialfetch.app.ui.theme.CoverImage
 import com.trialfetch.app.ui.theme.Space
 
 /** Tersimpan: grid sampul agar berbeda dari daftar pada layar lain. */
@@ -128,14 +129,13 @@ private fun SavedTile(
 ) {
     Column(Modifier.clickable(onClick = onClick)) {
         Box {
-            AsyncImage(
-                model = series.coverUrl.ifBlank { null },
+            CoverImage(
+                url = series.coverUrl,
+                title = series.title,
                 contentDescription = stringResource(R.string.saved_cover, series.title),
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(3f / 4f)
-                    .clip(RoundedCornerShape(4.dp)),
-                contentScale = ContentScale.Crop
             )
             IconButton(
                 onClick = onRemove,

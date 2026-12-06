@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.trialfetch.app.R
 import com.trialfetch.app.data.HistoryEntry
+import com.trialfetch.app.ui.theme.CoverImage
 import com.trialfetch.app.ui.theme.Space
 
 /** Riwayat baca: daftar polos, ketuk untuk lanjut dari halaman terakhir. */
@@ -107,13 +108,11 @@ private fun HistoryRow(
             .padding(vertical = Space.md),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
-            model = entry.coverUrl.ifBlank { null },
+        CoverImage(
+            url = entry.coverUrl,
+            title = entry.title,
             contentDescription = null,
-            modifier = Modifier
-                .size(width = 48.dp, height = 64.dp)
-                .clip(RoundedCornerShape(4.dp)),
-            contentScale = ContentScale.Crop
+            modifier = Modifier.size(width = 48.dp, height = 64.dp)
         )
         Spacer(Modifier.width(Space.md))
         Column(Modifier.weight(1f)) {

@@ -1,0 +1,62 @@
+package com.trialfetch.app.ui.theme
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+
+/**
+ * Cover yang tidak boleh menjadi lubang kosong. URL gagal / kosong ditampilkan
+ * sebagai kertas pastel (hash judul) dengan huruf pertama judul.
+ */
+@Composable
+fun CoverImage(
+    url: String?,
+    title: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+    contentDescription: String? = title
+) {
+    val extra = LocalExtraColors.current
+    val pastels = listOf(extra.pink, extra.blue, extra.yellow, extra.green, extra.purple)
+    val shade = pastels[(title.hashCode() and Int.MAX_VALUE) % pastels.size]
+    val shape = RoundedCornerShape(8.dp)
+
+    Box(
+        modifier
+            .background(shade, shape)
+            .border(1.5.dp, extra.ink, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        val fallback: @Composable () -> Unit = {
+            Text(
+                text = title.take(1).uppercase(),
+                style = MaterialTheme.typography.titleLarge,
+                color = extra.ink
+            )
+        }
+        if (url.isNullOrBlank()) {
+            fallback()
+        } else {
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current).data(url).build(),
+                contentDescription = contentDescription,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale,
+                placeholder = fallback,
+                error = fallback
+            )
+        }
+    }
+}

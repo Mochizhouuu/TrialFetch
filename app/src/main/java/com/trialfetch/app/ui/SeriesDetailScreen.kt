@@ -64,6 +64,7 @@ import com.trialfetch.app.core.SeriesInfo
 import com.trialfetch.app.data.ComicRepository
 import com.trialfetch.app.data.DownloadProgress
 import com.trialfetch.app.data.HistoryEntry
+import com.trialfetch.app.ui.theme.CoverImage
 import com.trialfetch.app.ui.theme.Space
 
 /**
@@ -132,13 +133,11 @@ fun SeriesDetailScreen(
             item {
                 Column {
                     Row {
-                        AsyncImage(
-                            model = info.coverUrl.ifBlank { null },
+                        CoverImage(
+                            url = info.coverUrl,
+                            title = info.title,
                             contentDescription = stringResource(R.string.series_cover, info.title),
-                            modifier = Modifier
-                                .size(width = 96.dp, height = 136.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            contentScale = ContentScale.Crop
+                            modifier = Modifier.size(width = 96.dp, height = 136.dp)
                         )
                         Spacer(Modifier.width(Space.md))
                         Column(Modifier.weight(1f)) {

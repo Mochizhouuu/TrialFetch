@@ -173,7 +173,6 @@ fun BrutalButton(
             enabled = enabled,
             shape = CardShape,
             interactionSource = interaction,
-            indication = null,
             border = androidx.compose.foundation.BorderStroke(2.dp, extra.ink),
             colors = ButtonDefaults.buttonColors(
                 containerColor = extra.red,
@@ -189,7 +188,6 @@ fun BrutalButton(
             enabled = enabled,
             shape = CardShape,
             interactionSource = interaction,
-            indication = null,
             border = androidx.compose.foundation.BorderStroke(1.5.dp, extra.ink),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
         ) {

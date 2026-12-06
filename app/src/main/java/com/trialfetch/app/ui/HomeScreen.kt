@@ -60,6 +60,7 @@ import com.trialfetch.app.core.Source
 import com.trialfetch.app.data.HistoryEntry
 import com.trialfetch.app.data.QueueItem
 import com.trialfetch.app.data.QueueItemState
+import com.trialfetch.app.ui.theme.CoverImage
 import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
 
@@ -299,11 +300,11 @@ private fun HistoryRow(entry: HistoryEntry, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = Space.touch),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
-            model = entry.coverUrl.ifBlank { null },
+        CoverImage(
+            url = entry.coverUrl,
+            title = entry.title,
             contentDescription = null,
-            modifier = Modifier.size(width = 48.dp, height = 64.dp).clip(RoundedCornerShape(4.dp)),
-            contentScale = ContentScale.Crop
+            modifier = Modifier.size(width = 48.dp, height = 64.dp)
         )
         Spacer(Modifier.width(Space.md))
         Column(Modifier.weight(1f)) {
@@ -361,11 +362,11 @@ private fun ResultRow(r: SearchResult, onClick: () -> Unit) {
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = Space.touch),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AsyncImage(
-            model = r.coverUrl.ifBlank { null },
+        CoverImage(
+            url = r.coverUrl,
+            title = r.title,
             contentDescription = null,
-            modifier = Modifier.size(width = 48.dp, height = 64.dp).clip(RoundedCornerShape(4.dp)),
-            contentScale = ContentScale.Crop
+            modifier = Modifier.size(width = 48.dp, height = 64.dp)
         )
         Spacer(Modifier.width(Space.md))
         Column(Modifier.weight(1f)) {
