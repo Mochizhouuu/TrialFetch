@@ -182,7 +182,7 @@ fun BrutalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     background: Color = LocalExtraColors.current.yellow,
-    contentColor: Color = LocalExtraColors.current.onAccent,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
     enabled: Boolean = true
 ) {
     val extra = LocalExtraColors.current

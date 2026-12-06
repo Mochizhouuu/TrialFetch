@@ -57,7 +57,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -169,25 +168,31 @@ fun SeriesDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.sm)
                     ) {
-                        SeriesIconButton(
-                            icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            description = stringResource(
-                                if (isBookmarked) R.string.series_saved else R.string.series_save
-                            ),
-                            tint = if (isBookmarked) LocalExtraColors.current.pink
-                            else MaterialTheme.colorScheme.onSurface,
-                            onClick = onToggleBookmark
-                        )
-                        SeriesIconButton(
-                            icon = Icons.Default.Public,
-                            description = stringResource(R.string.series_open_web),
-                            onClick = onOpenWeb
-                        )
-                        SeriesIconButton(
-                            icon = Icons.Default.Refresh,
-                            description = stringResource(R.string.series_refresh),
-                            onClick = onRefresh
-                        )
+                        IconButton(onClick = onToggleBookmark) {
+                            Icon(
+                                if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                contentDescription = stringResource(
+                                    if (isBookmarked) R.string.series_saved else R.string.series_save
+                                ),
+                                tint = if (isBookmarked) LocalExtraColors.current.pink
+                                else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(onClick = onOpenWeb) {
+                            Icon(
+                                Icons.Default.Public,
+                                contentDescription = stringResource(R.string.series_open_web),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IconButton(onClick = onRefresh) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.series_refresh),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                     if (info.synopsis.isNotBlank()) {
                         Spacer(Modifier.height(Space.md))
@@ -402,26 +407,6 @@ fun SeriesDetailScreen(
 
 private fun hasProgress(lastRead: HistoryEntry?, lastChapter: Chapter?): Boolean =
     lastRead != null && lastChapter != null
-
-@Composable
-private fun SeriesIconButton(
-    icon: ImageVector,
-    description: String,
-    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
-    onClick: () -> Unit
-) {
-    val extra = LocalExtraColors.current
-    Box(
-        Modifier
-            .size(56.dp)
-            .background(extra.card, CircleShape)
-            .border(1.5.dp, extra.ink, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(24.dp))
-    }
-}
 
 @Composable
 private fun ChapterLine(

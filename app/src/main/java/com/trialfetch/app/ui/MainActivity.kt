@@ -96,8 +96,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -861,31 +861,39 @@ private fun RowScope.BottomTab(
         animationSpec = tween(200),
         label = "tabIconScale"
     )
-    // Gerakan kecil saat tab dipilih: ikon "meloncat" 4dp lalu kembali.
-    val iconLift by animateDpAsState(
-        targetValue = if (selected) (-4).dp else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "tabIconLift"
-    )
+    // One-shot bounce tiap kali tab dipilih: naik 8dp lalu jatuh kembali.
+    // Animasi berjalan walau tab sudah terpilih saat komposisi pertama.
+    val bounce = remember { Animatable(0f) }
+    LaunchedEffect(selected) {
+        if (selected) {
+            bounce.animateTo(-8f, animationSpec = tween(110))
+            bounce.animateTo(
+                0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+        }
+    }
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
         icon = {
             val iconContent: @Composable () -> Unit = {
-                Icon(
-                    icon,
-                    contentDescription = label,
-                    tint = iconColor,
-                    modifier = Modifier
-                        .offset(y = iconLift)
-                        .graphicsLayer(
+                // Padding memberi ruang antara ikon dan tepi pill pink.
+                Box(Modifier.padding(horizontal = 12.dp)) {
+                    Icon(
+                        icon,
+                        contentDescription = label,
+                        tint = iconColor,
+                        modifier = Modifier.graphicsLayer(
+                            translationY = bounce.value,
                             scaleX = iconScale,
                             scaleY = iconScale
                         )
-                )
+                    )
+                }
             }
             if (badgeCount > 0) {
                 BadgedBox(

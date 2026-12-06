@@ -158,13 +158,15 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_backup_short),
                     onClick = onExportBackup,
                     modifier = Modifier.weight(1f),
-                    background = LocalExtraColors.current.card
+                    background = LocalExtraColors.current.blue,
+                    contentColor = LocalExtraColors.current.onAccent
                 )
                 BrutalButton(
                     text = stringResource(R.string.settings_restore_short),
                     onClick = onImportBackup,
                     modifier = Modifier.weight(1f),
-                    background = LocalExtraColors.current.card
+                    background = LocalExtraColors.current.blue,
+                    contentColor = LocalExtraColors.current.onAccent
                 )
             }
             SettingAction(
