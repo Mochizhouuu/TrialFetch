@@ -103,7 +103,7 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
         RegexOption.IGNORE_CASE
     )
     private val statusRe = Regex(
-        """<span class="new-tag">([^<]+)</span>|连载中|完結""",
+        """<span class="new-tag">([^<]+)</span>|連載中|连载中|完結|完结""",
         RegexOption.IGNORE_CASE
     )
     private val chapterRe = Regex(
@@ -151,7 +151,7 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
                 source = source,
                 comicId = slug,
                 title = title,
-                author = (authorRe.find(block) ?: authorMetaRe.find(html))
+                author = (authorMetaRe.find(html) ?: authorRe.find(block))
                     ?.groupValues?.get(1)?.let(::cleanText).orEmpty(),
                 coverUrl = cover,
                 seriesUrl = "$base$path"
@@ -180,10 +180,14 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
             val chapterSlot = m.groupValues[4].toIntOrNull() ?: 0
             if (!seen.add(path)) return@forEach
             val title = cleanText(m.groupValues[5].replace(Regex("<[^>]+>"), " "))
+            // chapter_slot bukan nomor tampilan (slot 421 = 第426話):
+            // utamakan angka dari judul "第N話".
+            val visibleNumber = Regex("""第(\d+)[话話]""").find(title)
+                ?.groupValues?.get(1)?.toIntOrNull()
             chapters += (sectionSlot to chapterSlot) to Chapter(
                 chapterId = path,
                 title = title.ifBlank { "Chapter $chapterSlot" },
-                chapterNumber = chapterSlot,
+                chapterNumber = visibleNumber ?: chapterSlot,
                 url = "$base$path"
             )
         }
@@ -208,7 +212,7 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
         val cover = coverRe.find(html)?.groupValues?.get(1)
             ?.replace("&amp;", "&")
             ?: ""
-        val author = (authorRe.find(html) ?: authorMetaRe.find(html))
+        val author = (authorMetaRe.find(html) ?: authorRe.find(html))
             ?.groupValues?.get(1)?.let(::cleanText).orEmpty()
         val status = statusRe.find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
 

@@ -12,8 +12,7 @@ enum class Source(val id: String, val displayName: String) {
     RUMAN("rumanhua", "Rumanhua"),
     MANHUAHAO("manhuahao", "Manhuahao"),
     MANGAGO("mangago", "MangaGeko"),
-    HIPMH("hipmh", "HipMH"),
-    MANGADEX("mangadex", "MangaDex");
+    HIPMH("hipmh", "HipMH");
 
     companion object {
         fun from(id: String): Source? = entries.firstOrNull { it.id == id }

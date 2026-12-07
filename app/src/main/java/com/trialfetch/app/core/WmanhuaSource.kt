@@ -34,8 +34,10 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
     //   var imgBaseUrl = 'https://image4.wmanhua.com/mh/{folder}/' + ('{uuid}' || 'judul') + '/';
     // URL gambar = {imgBaseUrl}{halaman}.webp untuk halaman 1..totalPages.
     private val totalPagesRe = Regex("""var\s+totalPages\s*=\s*parseInt\(\s*["'](\d+)["']\s*\)""")
+    // Alternatif KIRI ('' || '{uuid}') menghasilkan folder kosong → URL //1.webp 404.
+    // Ambil alternatif KANAN yang memang dipakai situs.
     private val imgBaseRe = Regex(
-        """var\s+imgBaseUrl\s*=\s*'([^']*)'\s*\+\s*\('([^']*)'[^)]*\)\s*\+\s*'([^']*)'"""
+        """var\s+imgBaseUrl\s*=\s*'([^']*)'\s*\+\s*\('[^']*'\s*\|\|\s*'([^']*)'[^)]*\)\s*\+\s*'([^']*)'"""
     )
 
     /**
@@ -100,9 +102,13 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
 
         val title = Regex("""<h1[^>]*>\s*([^<]+?)\s*</h1>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.let(::cleanText) ?: comicId
-        val cover = Regex("""<img[^>]*data-src="([^"]+)"[^>]*class="[^"]*cover""", RegexOption.IGNORE_CASE)
+        val cover = Regex("""class="cover"[^>]*style="background-image:\s*url\(['"]([^'"]+)['"]\)""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)
+            ?: Regex("""<img[^>]*data-src="([^"]+)"[^>]*class="[^"]*cover""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.get(1)
             ?: Regex("""class="[^"]*cover[^"]*"[^>]*data-src="([^"]+)"""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.get(1)
+            ?: Regex("""property="og:image"[^>]*content="([^"]+)"""", RegexOption.IGNORE_CASE)
                 .find(html)?.groupValues?.get(1)
             ?: ""
 
@@ -118,8 +124,10 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
         // (yang di versi lama terpakai) juga begitu, jadi tidak mengubah
         // `chapters` sama sekali. Karena itu hasilnya harus dipakai
         // eksplisit, kalau tidak urutan chapter tidak akan pernah terurut.
+        // `chapterNum` ternyata jumlah halaman, bukan urutan chapter.
+        // chapterId adalah nomor chapter yang benar.
         val sorted: List<Chapter> = chapters.sortedByDescending { chapter ->
-            chapter.chapterNumber ?: 0
+            chapter.chapterId.toIntOrNull() ?: chapter.chapterNumber ?: 0
         }
 
         return SeriesInfo(
@@ -173,7 +181,7 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
                 chapterNumber = m.groupValues[2].toIntOrNull(),
                 url = "$base/chapter/${m.groupValues[1]}-${m.groupValues[2]}.html"
             )
-        }.toList()
+        }.distinctBy { it.chapterId }.toList()
     }
 
     override suspend fun seriesIdFromChapterUrl(chapterUrl: String): String? {

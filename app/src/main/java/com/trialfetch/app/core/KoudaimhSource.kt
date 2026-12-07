@@ -42,7 +42,8 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
         """<a href="(/manhua/([^"/]+))" title="([^"]+)" class="block(?: [^"]*)?""",
         RegexOption.IGNORE_CASE
     )
-    private val latestRe = Regex("""更新至:\s*<span[^>]*>([^<]+)</span>""")
+    // `更新至:` juga dipakai kartu rekomendasi; `最新话:` milik series.
+    private val latestRe = Regex("""最新话[:：]\s*<span[^>]*>([^<]+)</span>""")
 
     // Cover selalu di img.koudaimh.com/cover/{slug}.webp; slug pada umumnya
     // identik dengan comicId di URL (/manhua/{slug}).
@@ -135,9 +136,10 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
 
         val title = Regex("""<h1[^>]*>\s*([\s\S]*?)\s*</h1>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.let(::cleanText) ?: comicId
-        val author = Regex("""作者[:：]\s*([^<\n]+)""").find(html)
+        // HTML: <strong>作者:</strong> <span>任翔</span> — lewati tag dulu.
+        val author = Regex("""作者[:：]\s*(?:<[^>]+>\s*)*([^<\n]+)""").find(html)
             ?.groupValues?.get(1)?.let(::cleanText).orEmpty()
-        val status = Regex("""状态[:：]\s*([^<\n]+)""").find(html)
+        val status = Regex("""状态[:：]\s*(?:<[^>]+>\s*)*([^<\n]+)""").find(html)
             ?.groupValues?.get(1)?.let(::cleanText).orEmpty()
 
         return SeriesInfo(
@@ -203,22 +205,37 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
             throw SourceException("JSON params rusak: ${e.message}", e)
         }
 
-        val images = listOf("chapter_images", "chapterImages", "images", "image_list")
-            .firstNotNullOfOrNull { key -> json[key]?.jsonArray }
-            .orEmpty()
-            .mapNotNull { el ->
-                when (el) {
-                    is kotlinx.serialization.json.JsonNull -> null
-                    is kotlinx.serialization.json.JsonPrimitive -> el.content
-                    is kotlinx.serialization.json.JsonObject ->
-                        el.stringOrNull("url")
-                            ?: el.stringOrNull("src")
-                            ?: el.stringOrNull("image_url")
-                    else -> null
+        fun cleanUrl(s: String) = s.replace("\\/", "/")
+            .replace("\\u0026", "&").replace("&amp;", "&")
+
+        // Jalur utama: host + path lokal yang masa berlakunya masih baru.
+        // `chapter_images` memakai URL lama (expires 2025-11) → 403.
+        val hosts = json["images_hosts"]?.jsonArray
+            ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        val locals = json["chapter_local_images"]?.jsonArray
+            ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        val preferred = if (!hosts.isNullOrEmpty() && !locals.isNullOrEmpty()) {
+            locals.map { cleanUrl(hosts.first().trimEnd('/') + if (it.startsWith("/")) it else "/$it") }
+        } else emptyList()
+
+        val images = preferred.ifEmpty {
+            listOf("chapter_images", "chapterImages", "images", "image_list")
+                .firstNotNullOfOrNull { key -> json[key]?.jsonArray }
+                .orEmpty()
+                .mapNotNull { el ->
+                    when (el) {
+                        is kotlinx.serialization.json.JsonNull -> null
+                        is kotlinx.serialization.json.JsonPrimitive -> el.content
+                        is kotlinx.serialization.json.JsonObject ->
+                            el.stringOrNull("url")
+                                ?: el.stringOrNull("src")
+                                ?: el.stringOrNull("image_url")
+                        else -> null
+                    }
                 }
-            }
-            .map { it.replace("\\/", "/").replace("&amp;", "&") }
-            .filter { it.startsWith("http") }
+                .map(::cleanUrl)
+                .filter { it.startsWith("http") }
+        }
 
         if (images.isEmpty()) throw SourceException("Chapter ini tidak berisi gambar.")
 

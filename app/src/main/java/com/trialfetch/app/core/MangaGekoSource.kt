@@ -109,10 +109,18 @@ class MangaGekoSource(private val http: HttpClient) : ComicSource {
         ).find(seriesHtml)?.groupValues?.get(1)?.trim().orEmpty()
         // Label author berubah: "Author(S):" di halaman search,
         // "Author:" di halaman series — dua-duanya diterima.
+        // Template live membungkus nama: <div class="author"><span>Author:</span>
+        // <span itemprop="author">Updating</span></div> — regex lama berhenti di '<'.
         val author = Regex(
-            """Author(?:\(S\))?:\s*([^<\r\n]+)""",
+            """itemprop="author"[^>]*>\s*([^<]+)""",
             RegexOption.IGNORE_CASE
         ).find(seriesHtml)?.groupValues?.get(1)?.trim().orEmpty()
+            .ifBlank {
+                Regex(
+                    """Author(?:\(S\))?:\s*<[^>]+>\s*([^<]+)""",
+                    RegexOption.IGNORE_CASE
+                ).find(seriesHtml)?.groupValues?.get(1)?.trim().orEmpty()
+            }
         val synopsis = Regex(
             """<meta[^>]+property="og:description"[^>]+content="([^"]+)[^>]*>"""
         ).find(seriesHtml)?.groupValues?.get(1)?.let { cleanText(it) }.orEmpty()
@@ -183,12 +191,17 @@ class MangaGekoSource(private val http: HttpClient) : ComicSource {
         }
 
         // Template live: h1 tanpa anchor.
-        val comicTitle = Regex("""<h1[^>]*>\s*([^<]+)""", RegexOption.IGNORE_CASE)
-            .find(html)?.groupValues?.get(1)?.let(::cleanText)?.trim().orEmpty()
         val pageTitle = Regex(
             """<title>([^<]*)</title>""",
             RegexOption.IGNORE_CASE
         ).find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
+        // h1 kosong di halaman readerlive → fallback dari <title>.
+        val comicTitle = Regex("""<h1[^>]*>\s*([^<]+)""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1)?.let(::cleanText)?.trim().orEmpty()
+            .ifBlank {
+                pageTitle.substringBefore(" Chapter -")
+                    .removePrefix("Manga: ").trim()
+            }
         val chapterTitle = Regex(
             """<h2[^>]*>([^<]+)</h2>""",
             RegexOption.IGNORE_CASE

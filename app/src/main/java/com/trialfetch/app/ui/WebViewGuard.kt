@@ -24,8 +24,7 @@ object WebViewGuard {
         // Manwang/Rumanhua host gambar (mwp: img1.baipiaoguai.org, dmw.546457.xyz).
         "baipiaoguai.org", "546457.xyz",
         "manhuahao.com", "img.manhuahao.com", "mgeko.cc",
-        "hipmh.com", "reader.hipmh.top", "s3file.top", "s3imgs.top",
-        "mangadex.org", "challenges.cloudflare.com"
+        "hipmh.com", "reader.hipmh.top", "s3file.top", "s3imgs.top"
     )
 
     /**

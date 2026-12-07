@@ -7,7 +7,7 @@ package com.trialfetch.app.core
  * (worker.js: searchGoodtoon + handler /manga/{slug}/{n}/ + series AJAX).
  *
  *  - Cari:    GET {base}/?q={q} lewat redirector goodtoon.top (selalu 301
- *             ke domain aktif), fallback www.goodtoon005.com. Kartu hasil
+ *             ke domain aktif), fallback www.goodtoon014.com. Kartu hasil
  *             <a class="card">, judul dari alt cover atau div.subject.
  *  - Series:  metadata dari halaman /manga/{slug}/, daftar chapter dari
  *             POST {origin}/manga/{slug}/ajax/chapters/?t=1 yang WAJIB
@@ -23,7 +23,7 @@ class GoodtoonSource(private val http: HttpClient) : ComicSource {
 
     private companion object {
         const val REDIRECTOR = "https://goodtoon.top"
-        const val FALLBACK_BASE = "https://www.goodtoon005.com"
+        const val FALLBACK_BASE = "https://www.goodtoon014.com"
         const val DESKTOP_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
@@ -159,7 +159,7 @@ class GoodtoonSource(private val http: HttpClient) : ComicSource {
                 RegexOption.IGNORE_CASE
             ).find(pageHtml)?.groupValues?.get(1)?.let { cover = it }
             val summary = Regex(
-                """<div class="summary__content"[^>]*>([\s\S]*?)</div>""",
+                """<div class="(?:summary__content|manga-summary-desc)"[^>]*>([\s\S]*?)</div>""",
                 RegexOption.IGNORE_CASE
             ).find(pageHtml)?.groupValues?.get(1)
                 ?.let { cleanText(it.replace(Regex("<[^>]+>"), " ")) }
