@@ -88,6 +88,8 @@ F). Dipakai hanya di beranda dan splash.
 
 Merah **hanya** untuk satu tombol utama per layar dan aksi destruktif.
 Bukan untuk heading, tab, atau label.
+Penyesuaian setelah review: CTA dilunakkan ke `#B85A5A` di kedua tema
+(white text tetap 4.52:1) agar tidak terlalu menyala di tengah palet pastel.
 
 ## Surface dan struktur
 
