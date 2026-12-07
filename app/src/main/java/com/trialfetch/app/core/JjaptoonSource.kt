@@ -5,11 +5,18 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import android.util.Base64
 import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.putJsonArray
+import java.security.KeyFactory
+import java.security.spec.X509EncodedKeySpec
+import javax.crypto.Cipher
+import javax.crypto.spec.IvParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Jjaptoon (짭툰) — domain aktif 2026: prod.jjaptoon009.com.
@@ -156,42 +163,81 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         return null
     }
 
-    /** Minta URL bertanda tangan per batch (maks 16 key, sama seperti web). */
+    /** Nilai config Nuxt (pubkey/aesKey/aesIv) dari `<script>` halaman. */
+    private fun configValue(html: String, key: String): String? =
+        Regex("""$key:\s*"([^"]+)"""").find(html)?.groupValues?.get(1)
+
+    private fun aes(keyB64: String, ivB64: String, mode: Int): Cipher {
+        val key = SecretKeySpec(Base64.decode(keyB64, Base64.DEFAULT), "AES")
+        return Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
+            init(mode, key, IvParameterSpec(Base64.decode(ivB64, Base64.DEFAULT)))
+        }
+    }
+
+    /** `sign` = RSA-PKCS1 encrypt "cartoon" dengan pubkey situs. */
+    private fun visitSign(pubB64: String): String {
+        val key = KeyFactory.getInstance("RSA")
+            .generatePublic(X509EncodedKeySpec(Base64.decode(pubB64, Base64.DEFAULT)))
+        return Cipher.getInstance("RSA/ECB/PKCS1Padding").run {
+            init(Cipher.ENCRYPT_MODE, key)
+            Base64.encodeToString(doFinal("cartoon".toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+        }
+    }
+
+    /**
+     * Protokol visitsign live (terverifikasi): body `{"val": base64(AES(array key))}`,
+     * header `sign`, batch 10. Respons `{"data": base64(AES('{"data":[url,...]}'))}`.
+     */
     private suspend fun signedImages(
         origin: String,
         keys: List<String>,
-        referer: String
+        referer: String,
+        pageHtml: String
     ): List<String>? {
         if (keys.isEmpty()) return null
+        val pub = configValue(pageHtml, "pubkey") ?: return null
+        val aesKey = configValue(pageHtml, "aesKey") ?: return null
+        val aesIv = configValue(pageHtml, "aesIv") ?: return null
+        val sign = runCatching { visitSign(pub) }.getOrNull() ?: return null
         val out = ArrayList<String>(keys.size)
-        for (part in keys.chunked(16)) {
-            val body = buildJsonObject {
-                putJsonArray("keys") { part.forEach { add(it) } }
-            }.toString()
+        for (part in keys.chunked(10)) {
+            val plain = buildJsonArray { part.forEach { add(it) } }.toString()
+            val enc = Base64.encodeToString(
+                aes(aesKey, aesIv, Cipher.ENCRYPT_MODE)
+                    .doFinal(plain.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP
+            )
             val raw = try {
                 http.postJson(
                     "$origin/api/file/visitsign",
-                    body,
+                    """{"val":"$enc"}""",
                     referer = referer,
                     extraHeaders = mapOf(
                         "Origin" to origin,
                         "X-Requested-With" to "XMLHttpRequest",
-                        "Accept-Language" to "ko-KR,ko;q=0.9,en-US;q=0.8"
+                        "sign" to sign,
+                        "os" to "pc"
                     )
                 )
             } catch (e: Exception) {
                 return null
             }
-            val arr = runCatching {
-                val el = json.parseToJsonElement(raw)
-                (el as? JsonArray) ?: (el as? JsonObject)?.get("data") as? JsonArray
+            val encrypted = runCatching {
+                (json.parseToJsonElement(raw) as? JsonObject)
+                    ?.get("data")?.jsonPrimitive?.content
             }.getOrNull() ?: return null
-            if (arr.size != part.size) return null
-            for (el in arr) {
-                val u = (el as? JsonPrimitive)?.content?.takeIf { it.startsWith("http") }
-                    ?: return null
-                out += u
-            }
+            val text = runCatching {
+                String(
+                    aes(aesKey, aesIv, Cipher.DECRYPT_MODE)
+                        .doFinal(Base64.decode(encrypted, Base64.DEFAULT)),
+                    Charsets.UTF_8
+                )
+            }.getOrNull() ?: return null
+            val arr = runCatching {
+                (json.parseToJsonElement(text) as? JsonObject)?.get("data")?.jsonArray
+            }.getOrNull() ?: return null
+            val urls = arr.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { u -> u.startsWith("http") } }
+            if (urls.size != part.size) return null
+            out += urls
         }
         return out
     }
@@ -315,7 +361,7 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         // Jalur utama: minta tanda tangan untuk SEMUA halaman (dirRan),
         // bukan hanya 5 yang disisipkan SSR.
         val keys = nuxtData(html)?.let { imageKeys(it, ord) }
-        val signed = keys?.let { signedImages(origin, it, "$origin/reader/$comicId/$ord") }
+        val signed = keys?.let { signedImages(origin, it, "$origin/reader/$comicId/$ord", html) }
         val urls = if (!signed.isNullOrEmpty()) signed else fallback
         if (urls.isEmpty()) return null
         val images = urls.mapIndexed { i, u -> ImageRef(u, i + 1) }
