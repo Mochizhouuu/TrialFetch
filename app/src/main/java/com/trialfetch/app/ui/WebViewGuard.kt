@@ -20,7 +20,7 @@ object WebViewGuard {
         "goodtoon009.com", "goodtoon005.com", "goodtoon013.com", "goodtoon014.com", "goodtoon.top",
         // CDN GoodToon (img.goodtoon9001.top, dst — host dinamis).
         "goodtoon9001.top",
-        "rumanhua.org", "ecombdimg.com", "byteimg.com",
+        "rumanhua.org", "rumanhua2.com", "uslook.top", "ecombdimg.com", "byteimg.com",
         // Manwang/Rumanhua host gambar (mwp: img1.baipiaoguai.org, dmw.546457.xyz).
         "baipiaoguai.org", "546457.xyz",
         "manhuahao.com", "img.manhuahao.com", "mgeko.cc",
@@ -46,8 +46,12 @@ object WebViewGuard {
     /** Izinkan hanya HTTPS ke host yang dikenal (atau host awal halaman). */
     fun isAllowed(rawUrl: String, initialHost: String? = null): Boolean {
         val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
-        if (!uri.scheme.equals("https", ignoreCase = true)) return false
         val host = uri.host?.lowercase() ?: return false
+        val httpAllowed = host == "rumanhua2.com" || host.endsWith(".rumanhua2.com") ||
+            host == "uslook.top" || host.endsWith(".uslook.top")
+        if (!uri.scheme.equals("https", ignoreCase = true) &&
+            !(uri.scheme.equals("http", ignoreCase = true) && httpAllowed)
+        ) return false
         val matches: (String) -> Boolean = { allowed ->
             val a = allowed.lowercase()
             host == a || host.endsWith(".$a")

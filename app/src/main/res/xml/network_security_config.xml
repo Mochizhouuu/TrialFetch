@@ -37,4 +37,15 @@
         </trust-anchors>
     </base-config>
 
+    <!--
+      Rumanhua pindah ke rumanhua2.com yang belum punya sertifikat HTTPS
+      yang cocok. Cleartext diizinkan HANYA untuk host ini (dan turunannya),
+      bukan di base-config, sehingga sumber lain tetap HTTPS-only.
+    -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">rumanhua2.com</domain>
+        <domain includeSubdomains="true">rumanhua.com</domain>
+        <domain includeSubdomains="true">uslook.top</domain>
+    </domain-config>
+
 </network-security-config>

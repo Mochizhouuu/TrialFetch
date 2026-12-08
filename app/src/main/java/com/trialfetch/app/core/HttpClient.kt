@@ -196,6 +196,27 @@ class HttpClient(
         }
     }
 
+    /** POST form urlencoded (dipakai pencarian Rumanhua baru: /s, field k). */
+    suspend fun postForm(
+        url: String,
+        fields: Map<String, String>,
+        headers: Map<String, String> = emptyMap()
+    ): String = withContext(Dispatchers.IO) {
+        val body = fields.entries.joinToString("&") { (k, v) ->
+            "${k.urlEncode()}=${v.urlEncode()}"
+        }.toRequestBody("application/x-www-form-urlencoded; charset=utf-8".toMediaType())
+        val builder = Request.Builder().url(url).post(body)
+        for ((k, v) in headers) builder.header(k, v)
+        client.newCall(builder.build()).execute().use { res ->
+            val text = res.body?.string()
+            if (text != null && Cloudflare.isChallenge(res.code, text)) {
+                throw CloudflareChallengeException(url)
+            }
+            if (!res.isSuccessful) throw HttpException(res.code, url)
+            text ?: throw HttpException(-1, url)
+        }
+    }
+
     /** Ambil file biner (gambar), mengikuti header yang diminta sumber. */
     suspend fun getBytes(
         url: String,
