@@ -1,5 +1,6 @@
 package com.trialfetch.app.core
 
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -57,10 +58,21 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
     private val chapterNameRe = Regex("""var\s+chapterName\s*=\s*'([^']+)'""")
 
     override suspend fun search(query: String): List<SearchResult> {
-        val html = try {
-            http.getHtml("$base/search?query=${query.urlEncode()}", referer = "$base/")
+        val searchUrl = "$base/search?query=${query.urlEncode()}"
+        // Server kadang membalas 200 dengan body 0 byte ( transient ).
+        // Satu retry setelah jeda singkat cukup tanpa menggugurkan sumber.
+        var html = try {
+            http.getHtml(searchUrl, referer = "$base/")
         } catch (e: Exception) {
             throw SourceException("Gagal mencari di Wmanhua: ${e.message}", e)
+        }
+        if (html.isBlank()) {
+            delay(700)
+            html = try {
+                http.getHtml(searchUrl, referer = "$base/")
+            } catch (e: Exception) {
+                throw SourceException("Gagal mencari di Wmanhua: ${e.message}", e)
+            }
         }
         val results = cardRe.findAll(html).map { m ->
             val block = m.value
