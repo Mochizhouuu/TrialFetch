@@ -162,15 +162,21 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
             val count = intOf(data, o["dirRan"]) ?: continue
             if (count <= 0 || count > 2000) continue
             val pre = textOf(data, o["dirPre"]).trim().lowercase().removePrefix(".")
-            val formats = (resolve(data, o["sorParams"]) as? JsonObject)
-                ?.let { resolve(data, it["image_formats"]) as? JsonArray }
+            val sor = resolve(data, o["sorParams"]) as? JsonObject
+            val formats = sor?.let { resolve(data, it["image_formats"]) as? JsonArray }
                 ?.mapNotNull { (it as? JsonPrimitive)?.content }
+            // visitsign menolak key tanpa padding: situs memakai
+            // `sorParams.image_number_width` (mis. 3 -> 001.jpg, bukan 1.jpg).
+            val width = (sor?.let { intOf(data, it["image_number_width"]) } ?: 1)
+                .coerceIn(1, 10)
             val exts = if (pre == "mixed" && formats?.size == count) {
                 formats!!
             } else {
                 List(count) { if (pre in setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "bmp")) pre else "jpg" }
             }
-            return exts.mapIndexed { i, ext -> "$dir/${i + 1}.$ext" }
+            return exts.mapIndexed { i, ext ->
+                "$dir/${(i + 1).toString().padStart(width, '0')}.$ext"
+            }
         }
         return null
     }

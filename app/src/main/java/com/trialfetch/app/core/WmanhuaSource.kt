@@ -35,10 +35,10 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
     //   var imgBaseUrl = 'https://image4.wmanhua.com/mh/{folder}/' + ('{uuid}' || 'judul') + '/';
     // URL gambar = {imgBaseUrl}{halaman}.webp untuk halaman 1..totalPages.
     private val totalPagesRe = Regex("""var\s+totalPages\s*=\s*parseInt\(\s*["'](\d+)["']\s*\)""")
-    // Alternatif KIRI ('' || '{uuid}') menghasilkan folder kosong → URL //1.webp 404.
-    // Ambil alternatif KANAN yang memang dipakai situs.
+    // Situs memakai `('{uuid}' || '{judul}')`. JS memilih operand KIRI
+    // karena UUID selalu truthy; kanan dipakai hanya kalau kiri kosong.
     private val imgBaseRe = Regex(
-        """var\s+imgBaseUrl\s*=\s*'([^']*)'\s*\+\s*\('[^']*'\s*\|\|\s*'([^']*)'[^)]*\)\s*\+\s*'([^']*)'"""
+        """var\s+imgBaseUrl\s*=\s*'([^']*)'\s*\+\s*\('([^']*)'\s*\|\|\s*'([^']*)'[^)]*\)\s*\+\s*'([^']*)'"""
     )
 
     /**
@@ -219,7 +219,8 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
         val imgHost = sourceLinesHost(html)
         val numNew = totalPagesRe.find(html)?.groupValues?.get(1)?.toIntOrNull()
         val baseNew = imgBaseRe.find(html)?.let { m ->
-            val p = m.groupValues[1] + m.groupValues[2] + m.groupValues[3]
+            val folder = m.groupValues[2].ifBlank { m.groupValues[3] }
+            val p = m.groupValues[1] + folder + m.groupValues[4]
             // p = "https://image4.wmanhua.com/mh/{id}/{sub}/" — ambil mulai /mh/
             val relPath = "/mh/" + p.substringAfter("/mh/", "")
             "$imgHost$relPath"

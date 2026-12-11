@@ -214,6 +214,7 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
             ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
         val locals = json["chapter_local_images"]?.jsonArray
             ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+            ?.filter { it.isNotBlank() }
         val preferred = if (!hosts.isNullOrEmpty() && !locals.isNullOrEmpty()) {
             locals.map { cleanUrl(hosts.first().trimEnd('/') + if (it.startsWith("/")) it else "/$it") }
         } else emptyList()

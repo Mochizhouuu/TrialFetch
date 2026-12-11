@@ -103,9 +103,26 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
         RegexOption.IGNORE_CASE
     )
     private val statusRe = Regex(
-        """<span class="new-tag">([^<]+)</span>|連載中|连载中|完結|完结""",
+        """(?:<span class="(?:new-tag|tag)"[^>]*>([^<]+)</span>|og:novel:status"[^>]*content="([^"]+)"|(連載中|连载中|完結|完结))""",
         RegexOption.IGNORE_CASE
     )
+    /** "第四話" / "第十一話" -> 4 / 11 (judul kadang pakai Han, bukan Arab). */
+    private fun hanNumber(s: String): Int? {
+        val digit = mapOf('零' to 0, '一' to 1, '二' to 2, '两' to 2, '三' to 3,
+            '四' to 4, '五' to 5, '六' to 6, '七' to 7, '八' to 8, '九' to 9)
+        var total = 0
+        var last = 0
+        for (c in s) {
+            when {
+                c in digit -> last = digit[c]!!
+                c == '十' -> { total += (if (last == 0) 1 else last) * 10; last = 0 }
+                c == '百' -> { total += (if (last == 0) 1 else last) * 100; last = 0 }
+                else -> return null
+            }
+        }
+        return (total + last).takeIf { it > 0 }
+    }
+
     private val chapterRe = Regex(
         """href="(/user/page_direct\?comic_id=([^&"]+)&amp;section_slot=(\d+)&amp;chapter_slot=(\d+))""" +
             """[^>]*class="comics-chapters__item"[^>]*>([\s\S]{0,200}?)</a>"""
@@ -184,6 +201,8 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
             // utamakan angka dari judul "第N話".
             val visibleNumber = Regex("""第(\d+)[话話]""").find(title)
                 ?.groupValues?.get(1)?.toIntOrNull()
+                ?: Regex("""第([零一二三四五六七八九十百]+)[话話]""").find(title)
+                    ?.groupValues?.get(1)?.let(::hanNumber)
             chapters += (sectionSlot to chapterSlot) to Chapter(
                 chapterId = path,
                 title = title.ifBlank { "Chapter $chapterSlot" },
@@ -214,7 +233,9 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
             ?: ""
         val author = (authorMetaRe.find(html) ?: authorRe.find(html))
             ?.groupValues?.get(1)?.let(::cleanText).orEmpty()
-        val status = statusRe.find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
+        val status = statusRe.find(html)?.let { m ->
+            (1..3).firstNotNullOfOrNull { m.groupValues.getOrNull(it)?.takeIf { v -> v.isNotBlank() } }
+        }?.let(::cleanText).orEmpty()
 
         return SeriesInfo(
             source = source,

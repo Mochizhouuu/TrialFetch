@@ -23,7 +23,7 @@ class GoodtoonSource(private val http: HttpClient) : ComicSource {
 
     private companion object {
         const val REDIRECTOR = "https://goodtoon.top"
-        const val FALLBACK_BASE = "https://www.goodtoon014.com"
+        const val FALLBACK_BASE = "https://www.goodtoon015.com"
         const val DESKTOP_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"

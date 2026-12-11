@@ -231,22 +231,38 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
             throw SourceException("JSON params rusak: ${e.message}", e)
         }
 
-        val images = listOf("chapter_images", "chapterImages", "images", "image_list")
-            .firstNotNullOfOrNull { k -> json[k]?.jsonArray }
-            .orEmpty()
-            .mapNotNull { el ->
-                when (el) {
-                    is kotlinx.serialization.json.JsonNull -> null
-                    is kotlinx.serialization.json.JsonPrimitive -> el.content
-                    is kotlinx.serialization.json.JsonObject ->
-                        el.stringOrNull("url")
-                            ?: el.stringOrNull("src")
-                            ?: el.stringOrNull("image_url")
-                    else -> null
+        fun cleanUrl(s: String) = s.replace("\\/", "/")
+            .replace("\\u0026", "&").replace("&amp;", "&")
+
+        // Jalur utama: host lokal yang masa berlakunya masih baru.
+        // `chapter_images` memakai URL lama (x-expires 2025) → 403.
+        val hosts = json["images_hosts"]?.jsonArray
+            ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+        val locals = json["chapter_local_images"]?.jsonArray
+            ?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+            ?.filter { it.isNotBlank() }
+        val preferred = if (!hosts.isNullOrEmpty() && !locals.isNullOrEmpty()) {
+            locals.map { cleanUrl(hosts.first().trimEnd('/') + if (it.startsWith("/")) it else "/$it") }
+        } else emptyList()
+
+        val images = preferred.ifEmpty {
+            listOf("chapter_images", "chapterImages", "images", "image_list")
+                .firstNotNullOfOrNull { k -> json[k]?.jsonArray }
+                .orEmpty()
+                .mapNotNull { el ->
+                    when (el) {
+                        is kotlinx.serialization.json.JsonNull -> null
+                        is kotlinx.serialization.json.JsonPrimitive -> el.content
+                        is kotlinx.serialization.json.JsonObject ->
+                            el.stringOrNull("url")
+                                ?: el.stringOrNull("src")
+                                ?: el.stringOrNull("image_url")
+                        else -> null
+                    }
                 }
-            }
-            .map { it.replace("\\/", "/").replace("&amp;", "&") }
-            .filter { it.startsWith("http") }
+                .map(::cleanUrl)
+                .filter { it.startsWith("http") }
+        }
 
         if (images.isEmpty()) throw SourceException("Chapter ini tidak berisi gambar.")
 
