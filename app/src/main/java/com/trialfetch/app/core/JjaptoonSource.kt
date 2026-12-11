@@ -32,9 +32,10 @@ import javax.crypto.spec.SecretKeySpec
  *  - Chapter: GET {origin}/reader/{comicId}/{ord} → `<img alt="... {n}화 - {hal}">`.
  *              Halaman pertama bisa berupa `data:image/...;base64,` inline.
  *
- * Watermark adalah overlay DOM `.reader-watermark` di reader web — gambar
- * yang diunduh aplikasi sudah bersih. Penyembunyian overlay dilakukan di
- * WebViewGuard (lihat injectAntiWatermark).
+ * Watermark sekarang disisipkan lewat URL derivatif
+ * `/_reader/{lebar}/prod-obj/...`. WebViewGuard menyuntik userscript
+ * anti-watermark v3.2 yang mengganti URL derivatif itu ke URL raw
+ * `/prod-obj/...` (lihat injectAntiWatermark).
  */
 class JjaptoonSource(private val http: HttpClient) : ComicSource {
 
@@ -42,7 +43,7 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
 
     private companion object {
         const val DEFAULT_ORIGIN = "https://prod.jjaptoon009.com"
-        const val FALLBACK_ORIGIN = "https://jjaptoon009.com"
+        const val FALLBACK_ORIGIN = "https://prod.jjaptoon010.com"
 
         fun headers(origin: String): Map<String, String> = mapOf(
             "User-Agent" to
@@ -86,11 +87,21 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         .replace("&#39;", "'")
         .replace("&quot;", "\"")
 
+    /** Coba domain aktif berurutan; kembalikan origin yang berhasil. */
+    private suspend fun fetchFirst(path: String): Pair<String, String> {
+        var last: Exception? = null
+        for (origin in listOf(DEFAULT_ORIGIN, FALLBACK_ORIGIN)) {
+            try {
+                return origin to fetchHtml("$origin$path", origin)
+            } catch (e: Exception) {
+                last = e
+            }
+        }
+        throw SourceException("Gagal menghubungi Jjaptoon: ${last?.message}")
+    }
+
     override suspend fun search(query: String): List<SearchResult> {
-        val html = fetchHtml(
-            "$DEFAULT_ORIGIN/search?q=${query.urlEncode()}",
-            DEFAULT_ORIGIN
-        )
+        val (origin, html) = fetchFirst("/search?q=${query.urlEncode()}")
         val out = ArrayList<SearchResult>(30)
         val seen = HashSet<String>()
         for (m in searchRe.findAll(html)) {
@@ -103,7 +114,7 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
                 title = cleanText(m.groupValues[3]),
                 author = cleanText(m.groupValues[4]),
                 coverUrl = decodeEntities(m.groupValues[2]).trim(),
-                seriesUrl = "$DEFAULT_ORIGIN$path"
+                seriesUrl = "$origin$path"
             )
         }
         if (out.isEmpty()) throw SourceException("Tidak ada hasil untuk \"$query\"")
@@ -274,8 +285,7 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
     }
 
     override suspend fun series(comicId: String): SeriesInfo {
-        val origin = DEFAULT_ORIGIN
-        val html = fetchHtml("$origin/comics/$comicId", origin)
+        val (origin, html) = fetchFirst("/comics/$comicId")
 
         val data = nuxtData(html)
         val chapters = if (data != null) chaptersFromNuxt(data, origin, comicId) else emptyList()
