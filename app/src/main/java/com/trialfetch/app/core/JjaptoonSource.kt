@@ -20,7 +20,7 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Jjaptoon (짭툰) — domain aktif 2026: prod.jjaptoon009.com.
+ * Jjaptoon (짭툰) — domain aktif 2026: prod.jjaptoon009.com s.d. 014.
  *
  * Situs ini sekarang Next.js. HTML search/series/chapter tetap server-render,
  * tetapi daftar chapter disimpan di payload `__NUXT_DATA__` (format devalue:
@@ -33,9 +33,9 @@ import javax.crypto.spec.SecretKeySpec
  *              Halaman pertama bisa berupa `data:image/...;base64,` inline.
  *
  * Watermark sekarang disisipkan lewat URL derivatif
- * `/_reader/{lebar}/prod-obj/...`. WebViewGuard menyuntik userscript
- * anti-watermark v3.2 yang mengganti URL derivatif itu ke URL raw
- * `/prod-obj/...` (lihat injectAntiWatermark).
+ * `/_reader/{lebar}/prod-obj/...`. WebViewGuard menyuntik port userscript
+ * anti-watermark v3.6: <img> di-rehost langsung ke host CDN bersih
+ * `image-*.jjaptoon.net` (img bebas CORS), dengan crop CSS dari /info.
  */
 class JjaptoonSource(private val http: HttpClient) : ComicSource {
 
@@ -43,7 +43,14 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
 
     private companion object {
         const val DEFAULT_ORIGIN = "https://prod.jjaptoon009.com"
-        const val FALLBACK_ORIGIN = "https://prod.jjaptoon010.com"
+        val ORIGIN_CANDIDATES = listOf(
+            "https://prod.jjaptoon009.com",
+            "https://prod.jjaptoon010.com",
+            "https://prod.jjaptoon011.com",
+            "https://prod.jjaptoon012.com",
+            "https://prod.jjaptoon013.com",
+            "https://prod.jjaptoon014.com"
+        )
 
         fun headers(origin: String): Map<String, String> = mapOf(
             "User-Agent" to
@@ -90,7 +97,7 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
     /** Coba domain aktif berurutan; kembalikan origin yang berhasil. */
     private suspend fun fetchFirst(path: String): Pair<String, String> {
         var last: Exception? = null
-        for (origin in listOf(DEFAULT_ORIGIN, FALLBACK_ORIGIN)) {
+        for (origin in ORIGIN_CANDIDATES) {
             try {
                 return origin to fetchHtml("$origin$path", origin)
             } catch (e: Exception) {
@@ -162,12 +169,24 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
             val count = intOf(data, o["dirRan"]) ?: continue
             if (count <= 0 || count > 2000) continue
             val pre = textOf(data, o["dirPre"]).trim().lowercase().removePrefix(".")
-            val sor = resolve(data, o["sorParams"]) as? JsonObject
-            val formats = sor?.let { resolve(data, it["image_formats"]) as? JsonArray }
+            // sorParams bisa berupa objek devalue (field = indeks) ATAU
+            // string JSON literal ('{"image_number_width":3}'). Keduanya
+            // harus dibaca dengan cara berbeda.
+            val sorResolved = resolve(data, o["sorParams"])
+            val sorIsString = sorResolved is JsonPrimitive
+            val sor = (sorResolved as? JsonObject)
+                ?: (sorResolved as? JsonPrimitive)?.content
+                    ?.takeIf { it.trimStart().startsWith("{") }
+                    ?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
+            val sorFormatsRaw = sor?.get("image_formats")
+            val formats = (if (sorIsString) sorFormatsRaw else sorFormatsRaw?.let { resolve(data, it) })
+                ?.let { it as? JsonArray }
                 ?.mapNotNull { (it as? JsonPrimitive)?.content }
             // visitsign menolak key tanpa padding: situs memakai
             // `sorParams.image_number_width` (mis. 3 -> 001.jpg, bukan 1.jpg).
-            val width = (sor?.let { intOf(data, it["image_number_width"]) } ?: 1)
+            val widthRaw = sor?.get("image_number_width")
+            val width = ((if (sorIsString) (widthRaw as? JsonPrimitive)?.intOrNull
+                else widthRaw?.let { intOf(data, it) }) ?: 1)
                 .coerceIn(1, 10)
             val exts = if (pre == "mixed" && formats?.size == count) {
                 formats!!
@@ -325,10 +344,9 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         val comicId = m.groupValues[1]
         val ord = m.groupValues[2]
         val origin = originOf(url)
-        val candidates = listOf(
-            "$origin/reader/$comicId/$ord",
-            "$DEFAULT_ORIGIN/reader/$comicId/$ord"
-        ).distinct()
+        val candidates = (listOf(origin) + ORIGIN_CANDIDATES)
+            .map { "$it/reader/$comicId/$ord" }
+            .distinct()
 
         var lastError: Exception? = null
         for (pageUrl in candidates) {
@@ -344,6 +362,30 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
             lastError = SourceException("Tidak ada gambar di halaman chapter Jjaptoon.")
         }
         throw lastError ?: SourceException("Chapter Jjaptoon tidak ditemukan")
+    }
+
+    /**
+     * Ubah URL derivatif reader `/_reader/{w}/tile/{n}/prod-obj/...` menjadi
+     * URL raw bersih di host CDN gambar (pembaca: image*.jjaptoon.net).
+     * Query tanda tangan dipertahankan; terbukti balas 200 image/jpeg bersih,
+     * sedangkan URL derivatif yang sama di origin situs balas WebP ber-watermark.
+     */
+    private fun cleanReaderUrl(src: String, origin: String, html: String): String? {
+        val decoded = decodeEntities(src)
+        if (decoded.startsWith("data:image/")) return decoded
+        val readerPrefix = Regex("""\/_reader\/\d+(?:\/r2)?(?:\/tile\/\d+)?(?:\/info)?(?=\/prod-obj\/)""")
+        val rawHost = Regex("""(image-[a-z0-9-]+\.jjaptoon\.net)""", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.get(1) ?: "image-e9a3dae.jjaptoon.net"
+        if (readerPrefix.containsMatchIn(decoded)) {
+            val path = readerPrefix.replaceFirst(decoded, "")
+            val pathOnly = path.replace(Regex("""^https?://[^/]+"""), "")
+            return "https://$rawHost$pathOnly"
+        }
+        return when {
+            decoded.startsWith("http") -> decoded
+            decoded.startsWith("/") -> origin + decoded
+            else -> null
+        }
     }
 
     private suspend fun parseChapterImages(
@@ -366,12 +408,7 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
             val src = srcRe.find(tag)?.groupValues?.get(1) ?: continue
             val alt = altRe.find(tag)?.groupValues?.get(1) ?: continue
             if (trailingNumRe.find(alt) == null) continue
-            val url = when {
-                src.startsWith("data:image/") -> src
-                src.startsWith("http") -> decodeEntities(src)
-                src.startsWith("/") -> origin + decodeEntities(src)
-                else -> continue
-            }
+            val url = cleanReaderUrl(src, origin, html) ?: continue
             fallback += url
         }
 

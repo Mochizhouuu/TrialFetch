@@ -1528,6 +1528,14 @@ private fun SeriesWebScreen(
                                     request.url.toString(), initialHost
                                 )
                             }
+                            override fun onPageStarted(
+                                view: android.webkit.WebView?,
+                                u: String?,
+                                favicon: android.graphics.Bitmap?
+                            ) {
+                                super.onPageStarted(view, u, favicon)
+                                if (view != null) WebViewGuard.injectAntiWatermark(view, u)
+                            }
                             override fun onPageFinished(view: android.webkit.WebView?, u: String?) {
                                 super.onPageFinished(view, u)
                                 if (view != null) WebViewGuard.injectAntiWatermark(view, u)
