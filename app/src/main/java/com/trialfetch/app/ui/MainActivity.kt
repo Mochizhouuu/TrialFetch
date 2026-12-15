@@ -288,12 +288,9 @@ fun AppRoot(
     val userScriptState by vm.userScript.collectAsStateWithLifecycle()
     val bindUserScriptBridge: (android.webkit.WebView) -> Unit = { wv ->
         wv.addJavascriptInterface(
-            JjaptoonUserScriptBridge(wv, HttpClient(), vm.viewModelScope),
+            JjaptoonUserScriptBridge(wv, HttpClient(), uiScope),
             "TFJjap"
         )
-    }
-    LaunchedEffect(webUrl) {
-        if (webUrl?.contains("jjaptoon", ignoreCase = true) == true) vm.ensureUserScript()
     }
     LaunchedEffect(readerWebUrl) {
         if (readerWebUrl?.contains("jjaptoon", ignoreCase = true) == true) vm.ensureUserScript()
@@ -981,6 +978,10 @@ private fun SeriesRoute(
     }
 
     var webUrl by remember { mutableStateOf<String?>(null) }
+    fun openOriginalWeb(url: String) {
+        if (url.contains("jjaptoon", ignoreCase = true)) vm.ensureUserScript()
+        webUrl = url
+    }
     val info = seriesState.info
     when {
         seriesState.loading || info == null && seriesState.error == null -> {
@@ -1022,7 +1023,7 @@ private fun SeriesRoute(
                         com.trialfetch.app.ui.theme.BrutalButton(
                             text = "Buka di WebView",
                             onClick = {
-                                webUrl = vm.repo.seriesPageUrl(src, comicId)
+                                openOriginalWeb(vm.repo.seriesPageUrl(src, comicId))
                             },
                             modifier = Modifier.fillMaxWidth(),
                             background = LocalExtraColors.current.blue
@@ -1084,7 +1085,7 @@ private fun SeriesRoute(
                 downloadedIds = downloadedIds,
                 readMap = readMap,
                 onOpenWeb = {
-                    webUrl = vm.repo.seriesPageUrl(infoNow.source, infoNow.comicId)
+                    openOriginalWeb(vm.repo.seriesPageUrl(infoNow.source, infoNow.comicId))
                 },
                 onRefresh = { vm.refreshSeriesById(infoNow.source, infoNow.comicId) },
                 onContinue = { ch, page -> vm.openReader(infoNow, ch, page) }
