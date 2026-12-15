@@ -13,6 +13,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.enableEdgeToEdge
@@ -969,6 +972,14 @@ private fun SeriesRoute(
     val history by vm.history.collectAsStateWithLifecycle()
     val downloadedIds by vm.downloadedIds.collectAsStateWithLifecycle()
     val queueItems by vm.queueItems.collectAsStateWithLifecycle()
+    val userScriptState by vm.userScript.collectAsStateWithLifecycle()
+    val bridgeScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
+    val bindUserScriptBridge: (android.webkit.WebView) -> Unit = { wv ->
+        wv.addJavascriptInterface(
+            JjaptoonUserScriptBridge(wv, HttpClient(), bridgeScope),
+            "TFJjap"
+        )
+    }
 
     LaunchedEffect(sourceId, comicId) {
         val src = Source.from(sourceId)
