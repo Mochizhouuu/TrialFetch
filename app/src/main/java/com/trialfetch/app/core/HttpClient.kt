@@ -217,6 +217,27 @@ class HttpClient(
         }
     }
 
+    /**
+     * Request generik untuk jembatan GM_xmlhttpRequest userscript.
+     * Hanya memakai header yang diberikan; status + byte mentah dikembalikan.
+     */
+    suspend fun requestBytes(
+        method: String,
+        url: String,
+        headers: Map<String, String>,
+        body: String? = null
+    ): Pair<Int, ByteArray> = withContext(Dispatchers.IO) {
+        val builder = Request.Builder().url(url)
+        for ((k, v) in headers) builder.header(k, v)
+        val m = method.uppercase()
+        val payload = body?.toRequestBody("application/json; charset=utf-8".toMediaType())
+            ?: if (m in setOf("POST", "PUT", "PATCH")) "".toRequestBody(null) else null
+        builder.method(m, payload)
+        client.newCall(builder.build()).execute().use { res ->
+            res.body?.bytes()?.let { res.code to it } ?: (res.code to ByteArray(0))
+        }
+    }
+
     /** Ambil file biner (gambar), mengikuti header yang diminta sumber. */
     suspend fun getBytes(
         url: String,

@@ -2,6 +2,7 @@ package com.trialfetch.app.ui
 
 import android.util.Base64
 import android.webkit.WebSettings
+import com.trialfetch.app.core.UserScript
 import android.webkit.WebView
 import java.net.URI
 
@@ -64,6 +65,42 @@ object WebViewGuard {
     fun hostOf(rawUrl: String): String? =
         runCatching { URI(rawUrl).host?.lowercase() }.getOrNull()
 
+    /** Shal `GM_xmlhttpRequest` yang diteruskan ke jembatan native. */
+    fun userscriptBridgeJs(): String = """
+        (() => {
+          if (window.__tfBridgeReady) return;
+          window.__tfBridgeReady = true;
+          window.__tfXhrSeq = 0;
+          window.__tfXhrRes = {};
+          window.GM_xmlhttpRequest = function (details) {
+            if (!window.TFJjap) { details.onerror && details.onerror({ status: 0 }); return; }
+            var id = 'x' + (++window.__tfXhrSeq);
+            window.__tfXhrRes[id] = details;
+            try {
+              window.TFJjap.xhr(JSON.stringify({
+                id: id,
+                method: details.method || 'GET',
+                url: details.url,
+                headers: details.headers || {},
+                data: details.data
+              }), id);
+            } catch (e) { delete window.__tfXhrRes[id]; details.onerror && details.onerror({ status: 0 }); }
+          };
+          window.__tfXhrCb = function (id, status, b64) {
+            var d = window.__tfXhrRes[id];
+            delete window.__tfXhrRes[id];
+            if (!d) return;
+            var bin = atob(b64);
+            var ab = new ArrayBuffer(bin.length), view = new Uint8Array(ab);
+            for (var i = 0; i < bin.length; i++) view[i] = bin.charCodeAt(i);
+            var r = { status: status, readyState: 4, response: ab,
+              responseText: new TextDecoder().decode(view) };
+            if (status >= 200 && status < 300) { if (d.onload) d.onload(r); }
+            else { if (d.onerror) d.onerror(r); }
+          };
+        })()
+    """.trimIndent()
+
     /**
      * Anti-watermark Jjaptoon v3.6 (port dari jjaptoon-anti-watermark.user.js).
      * Watermark kini tertanam di URL derivatif `/_reader/{w}/prod-obj/...`.
@@ -75,9 +112,16 @@ object WebViewGuard {
      *
      * Dipanggil di onPageFinished/onPageStarted; aman dipanggil ulang.
      */
-    fun injectAntiWatermark(view: WebView, url: String?) {
+    fun injectAntiWatermark(view: WebView, url: String?, script: UserScript? = null) {
         val host = hostOf(url ?: "") ?: return
         if (!host.contains("jjaptoon")) return
+        // Mode userscript: teks sudah tervalidasi UserScript.parse (grant none,
+        // host allowlist, tanpa @require/@connect). Tetap jalankan di WebView
+        // yang sudah di-hardening — bukan di lapisan native.
+        if (script != null) {
+            view.evaluateJavascript(script.source, null)
+            return
+        }
         val css = listOf(
             ".reader-watermark",
             "[class*=\"watermark\" i]", "[id*=\"watermark\" i]",

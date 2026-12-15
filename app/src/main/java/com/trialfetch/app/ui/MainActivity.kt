@@ -166,6 +166,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import com.trialfetch.app.data.QueueItem
 import com.trialfetch.app.data.QueueItemState
+import com.trialfetch.app.core.HttpClient
 import com.trialfetch.app.ui.theme.BrutalCard
 import com.trialfetch.app.ui.theme.PolkaDotBackground
 import com.trialfetch.app.ui.theme.hardShadow
@@ -284,6 +285,19 @@ fun AppRoot(
     // WebView chapter dari menu ⋮ reader (di atas reader).
     var readerWebUrl by remember { mutableStateOf<String?>(null) }
     val cloudflare by vm.cloudflare.collectAsStateWithLifecycle()
+    val userScriptState by vm.userScript.collectAsStateWithLifecycle()
+    val bindUserScriptBridge: (android.webkit.WebView) -> Unit = { wv ->
+        wv.addJavascriptInterface(
+            JjaptoonUserScriptBridge(wv, HttpClient(), vm.viewModelScope),
+            "TFJjap"
+        )
+    }
+    LaunchedEffect(webUrl) {
+        if (webUrl?.contains("jjaptoon", ignoreCase = true) == true) vm.ensureUserScript()
+    }
+    LaunchedEffect(readerWebUrl) {
+        if (readerWebUrl?.contains("jjaptoon", ignoreCase = true) == true) vm.ensureUserScript()
+    }
     val extra = LocalExtraColors.current
 
     // Izin penyimpanan: dibutuhkan hanya di Android 9 ke bawah. Android 10+
@@ -750,6 +764,14 @@ fun AppRoot(
                         diagResult = vm.diagResult.collectAsStateWithLifecycle().value,
                         onRunDiagnostics = vm::runDiagnostics,
                         manageGranted = vm.manageAllFiles.collectAsStateWithLifecycle().value,
+                        userScriptVersion = userScriptState.version,
+                        userScriptSource = userScriptState.source,
+                        userScriptHash = userScriptState.hash,
+                        userScriptBusy = userScriptState.busy,
+                        onRefreshUserScript = { vm.refreshUserScript() },
+                        onImportUserScript = vm::importUserScript,
+                        onSetAutoUserScript = vm::setUserScriptAuto,
+                        onClearUserScript = vm::clearUserScript,
                         onRequestManage = {
                             if (Build.VERSION.SDK_INT >= 30) {
                                 try {
@@ -825,6 +847,9 @@ fun AppRoot(
             title = req?.chapter?.title ?: "WebView",
             url = url,
             userAgent = vm.userAgent,
+            script = userScriptState.script,
+            scriptLoading = userScriptState.busy,
+            bindBridge = bindUserScriptBridge,
             onClose = { readerWebUrl = null }
         )
     }
@@ -1011,6 +1036,9 @@ private fun SeriesRoute(
                     title = "Situs asli",
                     url = url,
                     userAgent = vm.userAgent,
+                    script = userScriptState.script,
+                    scriptLoading = userScriptState.busy,
+                    bindBridge = bindUserScriptBridge,
                     onClose = { webUrl = null }
                 )
             }
@@ -1067,6 +1095,9 @@ private fun SeriesRoute(
                     title = infoNow.title,
                     url = url,
                     userAgent = vm.userAgent,
+                    script = userScriptState.script,
+                    scriptLoading = userScriptState.busy,
+                    bindBridge = bindUserScriptBridge,
                     onClose = { webUrl = null }
                 )
             }
@@ -1426,11 +1457,15 @@ private fun SeriesWebScreen(
     title: String,
     url: String,
     userAgent: String,
+    script: com.trialfetch.app.core.UserScript?,
+    scriptLoading: Boolean,
+    bindBridge: (android.webkit.WebView) -> Unit,
     onClose: () -> Unit
 ) {
     var loading by remember { mutableStateOf(true) }
     var webViewRef by remember { mutableStateOf<android.webkit.WebView?>(null) }
     val initialHost = WebViewGuard.hostOf(url)
+    val isJjaptoon = initialHost?.contains("jjaptoon") == true
     BackHandler(onBack = onClose)
     DisposableEffect(Unit) {
         onDispose { webViewRef?.destroy() }
@@ -1503,10 +1538,10 @@ private fun SeriesWebScreen(
                 .background(MaterialTheme.colorScheme.onBackground)
         )
         Box(Modifier.fillMaxSize()) {
-            if (loading) {
+            if (loading || (isJjaptoon && scriptLoading)) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            androidx.compose.ui.viewinterop.AndroidView(
+            if (!(isJjaptoon && scriptLoading)) androidx.compose.ui.viewinterop.AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     android.webkit.WebView(context).apply {
@@ -1516,6 +1551,10 @@ private fun SeriesWebScreen(
                         WebViewGuard.harden(settings)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        if (isJjaptoon) {
+                            bindBridge(this)
+                            evaluateJavascript(WebViewGuard.userscriptBridgeJs(), null)
+                        }
                         settings.setSupportZoom(true)
                         settings.builtInZoomControls = true
                         settings.displayZoomControls = false
@@ -1534,11 +1573,21 @@ private fun SeriesWebScreen(
                                 favicon: android.graphics.Bitmap?
                             ) {
                                 super.onPageStarted(view, u, favicon)
-                                if (view != null) WebViewGuard.injectAntiWatermark(view, u)
+                                if (view != null) {
+                                    if (isJjaptoon) {
+                                        view.evaluateJavascript(WebViewGuard.userscriptBridgeJs(), null)
+                                    }
+                                    WebViewGuard.injectAntiWatermark(view, u, script)
+                                }
                             }
                             override fun onPageFinished(view: android.webkit.WebView?, u: String?) {
                                 super.onPageFinished(view, u)
-                                if (view != null) WebViewGuard.injectAntiWatermark(view, u)
+                                if (view != null) {
+                                    if (isJjaptoon) {
+                                        view.evaluateJavascript(WebViewGuard.userscriptBridgeJs(), null)
+                                    }
+                                    WebViewGuard.injectAntiWatermark(view, u, script)
+                                }
                                 loading = false
                             }
                         }
