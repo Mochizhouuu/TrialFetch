@@ -12,11 +12,11 @@ import javax.crypto.spec.SecretKeySpec
 
 /**
  * manhuahao.com (漫画号) — satu keluarga CMS dengan Koudaimh
- * (token `__searchtoken__` + blob `params` AES-128-CBC dengan kunci
- * dan format IV yang SAMA: 16 byte pertama = IV).
+ * (blob `params` AES-128-CBC dengan kunci dan format IV yang SAMA:
+ * 16 byte pertama = IV).
  *
- *  - Cari:    GET {base}/search (ambil token), lalu
- *             GET {base}/search?q={q}&__searchtoken__={token};
+ *  - Cari:    GET {base}/search?q={q} (SSR penuh; token __searchtoken__
+ *             versi lama sudah dihapus situs, 2026-12);
  *             hasil `<article class="manga-card">`.
  *  - Series:  GET {base}/{slug}-{kode}; cover
  *             `https://img.manhuahao.com/cover/{slug}.webp`;
@@ -33,7 +33,6 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
     /** CDN shimolife: tiru referrerpolicy no-referrer halaman aslinya. */
     override val noImageReferer: Boolean get() = true
 
-    private val tokenRe = Regex("""name="__searchtoken__"\s+value="([^"]+)"""")
     private val searchRe = Regex(
         // Template live kini "manga-card"/"manga-cover" (bukan comic-*);
         // alternasi lama dipertahankan bila front-end bolak-balik template.
@@ -49,19 +48,14 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
 
     override suspend fun search(query: String): List<SearchResult> {
         // Situs SSR penuh: GET /search?q= langsung memuat hasilnya
-        // (verifikasi server-side). Token __searchtoken__ tidak lagi ada
-        // di landing; kalau suatu saat muncul kembali, tetap disisipkan.
-        // Fallback /update dihapus — pencarian nyata sudah bekerja, jd
-        // hasil tidak lagi "kebetulan cocok" karena judul ada di halaman
-        // update terbaru.
-        val token = runCatching {
-            tokenRe.find(http.getHtml("$base/search", referer = "$base/"))
-                ?.groupValues?.get(1)
-        }.getOrNull()
+        // (verifikasi live 2026-12: tanpa cookie/POST/token). Token
+        // __searchtoken__ sudah tidak ada di landing — request
+        // pembukaannya dihapus karena percuma. Fallback /update
+        // dihapus juga: hasil "kebetulan" dari daftar update tidak
+        // pernah dipakai karena pencarian nyata bekerja.
         val html = try {
             http.getHtml(
-                "$base/search?q=${query.urlEncode()}" +
-                    (token?.let { "&__searchtoken__=$it" } ?: ""),
+                "$base/search?q=${query.urlEncode()}",
                 referer = "$base/search"
             )
         } catch (e: Exception) {

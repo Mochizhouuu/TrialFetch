@@ -14,8 +14,8 @@ import javax.crypto.spec.SecretKeySpec
  * koudaimh.com (口袋漫画).
  *
  * Dua hal yang membuat sumber ini agak ribet:
- *  1. Pencarian butuh 2 langkah — ambil token `__searchtoken__` dari
- *     halaman /search dulu, baru kirim ulang kata kuncinya.
+ *  1. Pencarian SSR penuh — GET /search?q= langsung memuat hasil.
+ *     (Token __searchtoken__ versi lama sudah dihapus situs, 2026-12.)
  *  2. Halaman chapter tidak memuat URL gambar; semuanya dikemas dalam
  *     blob `params = '...'` (base64 → AES-128-CBC). Berbeda dengan
  *     manwang, di sini IV adalah 16 byte PERTAMA dari blob, sisanya
@@ -35,7 +35,7 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
     /** CDN shimolife: tiru referrerpolicy no-referrer halaman aslinya. */
     override val noImageReferer: Boolean get() = true
 
-    private val tokenRe = Regex("""name="__searchtoken__"\s+value="([^"]+)"""")
+
     // Kelas live (2026): "block dark:bg-gray-800 transition" (suffix Tailwind
     // boleh berubah) — pola "block" di awal class dipertahankan.
     private val searchRe = Regex(
@@ -53,18 +53,13 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
 
     override suspend fun search(query: String): List<SearchResult> {
         // SSR penuh: GET /search?q= langsung mengembalikan halaman hasil
-        // (verifikasi server-side, tak butuh token). Token
-        // __searchtoken__ tidak lagi ada di landing; kalau suatu saat
-        // muncul kembali, tetap disisipkan tanpa mengubah jalur utama.
-        // Fallback baterai /update dihapus: pencarian nyata sudah bekerja.
-        val token = runCatching {
-            tokenRe.find(http.getHtml("$base/search", referer = "$base/"))
-                ?.groupValues?.get(1)
-        }.getOrNull()
+        // (verifikasi live 2026-12: tanpa cookie, tanpa POST, tanpa
+        // __searchtoken__ — token lama sudah dihapus situs, landing page
+        // tak lagi memilikinya). Request token dulu dihapus karena
+        // percuma: satu HTTP extra tiap pencarian.
         val html = try {
             http.getHtml(
-                "$base/search?q=${query.urlEncode()}" +
-                    (token?.let { "&__searchtoken__=$it" } ?: ""),
+                "$base/search?q=${query.urlEncode()}",
                 referer = "$base/search"
             )
         } catch (e: Exception) {
