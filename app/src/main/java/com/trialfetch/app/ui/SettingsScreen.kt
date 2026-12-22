@@ -1,7 +1,5 @@
 package com.trialfetch.app.ui
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,15 +70,7 @@ fun SettingsScreen(
     diagResult: String = "",
     onRunDiagnostics: () -> Unit = {},
     manageGranted: Boolean = true,
-    onRequestManage: () -> Unit = {},
-    userScriptVersion: String = "bawaan",
-    userScriptSource: String = "bawaan",
-    userScriptHash: String = "",
-    userScriptBusy: Boolean = false,
-    onRefreshUserScript: () -> Unit = {},
-    onImportUserScript: (String) -> Unit = {},
-    onSetAutoUserScript: () -> Unit = {},
-    onClearUserScript: () -> Unit = {}
+    onRequestManage: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
 
@@ -187,53 +177,6 @@ fun SettingsScreen(
                 actionLabel = stringResource(R.string.settings_manage_action),
                 onClick = onRequestManage,
                 enabled = !manageGranted
-            )
-        }
-
-        SettingsGroup("Userscript Jjaptoon") {
-            val scriptLauncher = rememberLauncherForActivityResult(
-                ActivityResultContracts.GetContent()
-            ) { uri ->
-                if (uri != null) {
-                    try {
-                        val text = ctx.contentResolver.openInputStream(uri)?.use { input ->
-                            input.bufferedReader(Charsets.UTF_8).readText()
-                        }
-                        if (text != null) onImportUserScript(text)
-                    } catch (e: Exception) {
-                        // Biarkan state VM yang menampilkan pesan validasi.
-                        onImportUserScript("")
-                    }
-                }
-            }
-            SettingNote(
-                "Sumber: $userScriptSource · versi $userScriptVersion" +
-                    if (userScriptHash.isNotBlank()) "\nSHA-256: ${userScriptHash.take(16)}…" else ""
-            )
-            SettingAction(
-                title = "Perbarui dari GitHub",
-                description = "Ambil shim + core v3.8 otomatis dari repo tamvanpr.",
-                actionLabel = if (userScriptBusy) "Muat…" else "Perbarui",
-                onClick = onRefreshUserScript,
-                enabled = !userScriptBusy
-            )
-            SettingAction(
-                title = "Mode sumber",
-                description = if (userScriptSource == "manual") "Sedang memakai file impor." else "Sedang memakai unduhan GitHub.",
-                actionLabel = if (userScriptSource == "manual") "Pakai GitHub" else "Pakai manual",
-                onClick = { if (userScriptSource == "manual") onSetAutoUserScript() else scriptLauncher.launch("*/*") }
-            )
-            SettingAction(
-                title = "Impor file .user.js",
-                description = "Pakai shim + core dari file lokal bila GitHub berubah.",
-                actionLabel = "Impor",
-                onClick = { scriptLauncher.launch("*/*") }
-            )
-            SettingAction(
-                title = "Hapus userscript",
-                description = "Kembali ke perlindungan bawaan aplikasi.",
-                actionLabel = "Hapus",
-                onClick = onClearUserScript
             )
         }
 

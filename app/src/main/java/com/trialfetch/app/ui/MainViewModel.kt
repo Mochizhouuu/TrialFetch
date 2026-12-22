@@ -9,9 +9,6 @@ import com.trialfetch.app.core.SearchResult
 import com.trialfetch.app.core.SeriesInfo
 import com.trialfetch.app.core.Source
 import com.trialfetch.app.core.SourceException
-import com.trialfetch.app.core.UserScript
-import com.trialfetch.app.core.UserScriptCache
-import com.trialfetch.app.core.UserScriptLoader
 import com.trialfetch.app.data.ComicRepository
 import com.trialfetch.app.data.DownloadProgress
 import com.trialfetch.app.data.DownloadQueueManager
@@ -25,7 +22,6 @@ import com.trialfetch.app.data.HistoryEntry
 import com.trialfetch.app.data.ReadHistoryStore
 import com.trialfetch.app.data.DownloadSettings
 import com.trialfetch.app.data.SavedSeries
-import com.trialfetch.app.data.UserScriptStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.trialfetch.app.data.SettingsStore
@@ -47,16 +43,6 @@ data class SearchUiState(
 data class SeriesUiState(
     val loading: Boolean = false,
     val info: SeriesInfo? = null,
-    val error: String? = null
-)
-
-data class UserScriptUiState(
-    val script: UserScript? = null,
-    val version: String = "bawaan",
-    val hash: String = "",
-    val source: String = "bawaan",
-    val updatedAt: Long = 0L,
-    val busy: Boolean = false,
     val error: String? = null
 )
 
@@ -82,104 +68,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _settings = MutableStateFlow(settingsStore.load())
     val settings: StateFlow<DownloadSettings> = _settings.asStateFlow()
 
-    private val userScriptStore = UserScriptStore(app)
-    private val userScriptLoader = UserScriptLoader(HttpClient())
-
-    private val _userScript = MutableStateFlow(
-        UserScriptUiState(
-            script = userScriptStore.load(),
-            source = userScriptStore.mode(),
-            version = userScriptStore.load()?.version ?: "bawaan",
-            hash = userScriptStore.load()?.sha256.orEmpty(),
-            updatedAt = userScriptStore.savedAt()
-        )
-    )
-    val userScript: StateFlow<UserScriptUiState> = _userScript.asStateFlow()
-
     init {
         applyNetwork(_settings.value)
     }
 
-    /** Dipanggil saat membuka WebView Jjaptoon. Auto-refresh bila mode GitHub. */
-    fun ensureUserScript() {
-        if (userScriptStore.mode() != "auto") return
-        val cached = UserScriptCache.get(UserScriptLoader.DEFAULT_URL)
-        if (cached != null) {
-            _userScript.value = _userScript.value.copy(script = cached, source = "github")
-            return
-        }
-        refreshUserScript(silent = true)
-    }
-
-    fun refreshUserScript(silent: Boolean = false) {
-        if (_userScript.value.busy) return
-        _userScript.value = _userScript.value.copy(busy = true, error = null)
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val script = userScriptLoader.downloadBundle(userScriptStore.customUrl())
-                userScriptStore.save(script)
-                UserScriptCache.put(UserScriptLoader.DEFAULT_URL, script)
-                _userScript.value = UserScriptUiState(
-                    script = script,
-                    version = script.version,
-                    hash = script.sha256,
-                    source = "github",
-                    updatedAt = userScriptStore.savedAt()
-                )
-                if (!silent) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(getApplication(), "Userscript ${script.version} aktif", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } catch (e: Exception) {
-                _userScript.value = _userScript.value.copy(
-                    busy = false,
-                    error = e.message ?: "Gagal mengambil userscript"
-                )
-            }
-        }
-    }
-
-    fun importUserScript(raw: String) {
-        val script = UserScript.parse(raw)
-        if (script == null) {
-            _userScript.value = _userScript.value.copy(error = "File bukan userscript Jjaptoon yang valid")
-            return
-        }
-        userScriptStore.setMode("manual")
-        userScriptStore.save(script)
-        UserScriptCache.clear()
-        _userScript.value = UserScriptUiState(
-            script = script,
-            version = script.version,
-            hash = script.sha256,
-            source = "manual",
-            updatedAt = userScriptStore.savedAt()
-        )
-        viewModelScope.launch(Dispatchers.Main) {
-            Toast.makeText(getApplication(), "Userscript manual ${script.version} aktif", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    fun setUserScriptAuto() {
-        userScriptStore.setMode("auto")
-        _userScript.value = _userScript.value.copy(source = "auto")
-        refreshUserScript(silent = true)
-    }
-
-    fun setUserScriptUrl(url: String) {
-        userScriptStore.setCustomUrl(url.trim())
-        refreshUserScript(silent = true)
-    }
-
-    fun clearUserScript() {
-        userScriptStore.clear()
-        UserScriptCache.clear()
-        _userScript.value = UserScriptUiState()
-        viewModelScope.launch(Dispatchers.Main) {
-            Toast.makeText(getApplication(), "Userscript dihapus, pakai perlindungan bawaan", Toast.LENGTH_SHORT).show()
-        }
-    }
+    // (Userscript anti-watermark Jjaptoon dihapus 2026-12: situs memperkuat
+    // watermark sehingga jalur bersih via scraping WebView tak lagi mungkin.
+    //  Unduhan native JjaptoonSource tetap memakai protokol visitsign.)
 
     fun updateSettings(s: DownloadSettings) {
         _settings.value = s

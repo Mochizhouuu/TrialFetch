@@ -13,9 +13,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.enableEdgeToEdge
@@ -169,7 +166,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import com.trialfetch.app.data.QueueItem
 import com.trialfetch.app.data.QueueItemState
-import com.trialfetch.app.core.HttpClient
 import com.trialfetch.app.ui.theme.BrutalCard
 import com.trialfetch.app.ui.theme.PolkaDotBackground
 import com.trialfetch.app.ui.theme.hardShadow
@@ -288,16 +284,6 @@ fun AppRoot(
     // WebView chapter dari menu ⋮ reader (di atas reader).
     var readerWebUrl by remember { mutableStateOf<String?>(null) }
     val cloudflare by vm.cloudflare.collectAsStateWithLifecycle()
-    val userScriptState by vm.userScript.collectAsStateWithLifecycle()
-    val bindUserScriptBridge: (android.webkit.WebView) -> Unit = { wv ->
-        wv.addJavascriptInterface(
-            JjaptoonUserScriptBridge(wv, HttpClient(), uiScope),
-            "TFJjap"
-        )
-    }
-    LaunchedEffect(readerWebUrl) {
-        if (readerWebUrl?.contains("jjaptoon", ignoreCase = true) == true) vm.ensureUserScript()
-    }
     val extra = LocalExtraColors.current
 
     // Izin penyimpanan: dibutuhkan hanya di Android 9 ke bawah. Android 10+
@@ -764,14 +750,6 @@ fun AppRoot(
                         diagResult = vm.diagResult.collectAsStateWithLifecycle().value,
                         onRunDiagnostics = vm::runDiagnostics,
                         manageGranted = vm.manageAllFiles.collectAsStateWithLifecycle().value,
-                        userScriptVersion = userScriptState.version,
-                        userScriptSource = userScriptState.source,
-                        userScriptHash = userScriptState.hash,
-                        userScriptBusy = userScriptState.busy,
-                        onRefreshUserScript = { vm.refreshUserScript() },
-                        onImportUserScript = vm::importUserScript,
-                        onSetAutoUserScript = vm::setUserScriptAuto,
-                        onClearUserScript = vm::clearUserScript,
                         onRequestManage = {
                             if (Build.VERSION.SDK_INT >= 30) {
                                 try {
@@ -847,9 +825,6 @@ fun AppRoot(
             title = req?.chapter?.title ?: "WebView",
             url = url,
             userAgent = vm.userAgent,
-            script = userScriptState.script,
-            scriptLoading = userScriptState.busy,
-            bindBridge = bindUserScriptBridge,
             onClose = { readerWebUrl = null }
         )
     }
@@ -972,14 +947,6 @@ private fun SeriesRoute(
     val history by vm.history.collectAsStateWithLifecycle()
     val downloadedIds by vm.downloadedIds.collectAsStateWithLifecycle()
     val queueItems by vm.queueItems.collectAsStateWithLifecycle()
-    val userScriptState by vm.userScript.collectAsStateWithLifecycle()
-    val bridgeScope = remember { CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate) }
-    val bindUserScriptBridge: (android.webkit.WebView) -> Unit = { wv ->
-        wv.addJavascriptInterface(
-            JjaptoonUserScriptBridge(wv, HttpClient(), bridgeScope),
-            "TFJjap"
-        )
-    }
 
     LaunchedEffect(sourceId, comicId) {
         val src = Source.from(sourceId)
@@ -990,7 +957,6 @@ private fun SeriesRoute(
 
     var webUrl by remember { mutableStateOf<String?>(null) }
     fun openOriginalWeb(url: String) {
-        if (url.contains("jjaptoon", ignoreCase = true)) vm.ensureUserScript()
         webUrl = url
     }
     val info = seriesState.info
@@ -1048,9 +1014,6 @@ private fun SeriesRoute(
                     title = "Situs asli",
                     url = url,
                     userAgent = vm.userAgent,
-                    script = userScriptState.script,
-                    scriptLoading = userScriptState.busy,
-                    bindBridge = bindUserScriptBridge,
                     onClose = { webUrl = null }
                 )
             }
@@ -1107,9 +1070,6 @@ private fun SeriesRoute(
                     title = infoNow.title,
                     url = url,
                     userAgent = vm.userAgent,
-                    script = userScriptState.script,
-                    scriptLoading = userScriptState.busy,
-                    bindBridge = bindUserScriptBridge,
                     onClose = { webUrl = null }
                 )
             }
@@ -1469,15 +1429,11 @@ private fun SeriesWebScreen(
     title: String,
     url: String,
     userAgent: String,
-    script: com.trialfetch.app.core.UserScript?,
-    scriptLoading: Boolean,
-    bindBridge: (android.webkit.WebView) -> Unit,
     onClose: () -> Unit
 ) {
     var loading by remember { mutableStateOf(true) }
     var webViewRef by remember { mutableStateOf<android.webkit.WebView?>(null) }
     val initialHost = WebViewGuard.hostOf(url)
-    val isJjaptoon = initialHost?.contains("jjaptoon") == true
     BackHandler(onBack = onClose)
     DisposableEffect(Unit) {
         onDispose { webViewRef?.destroy() }
@@ -1550,10 +1506,10 @@ private fun SeriesWebScreen(
                 .background(MaterialTheme.colorScheme.onBackground)
         )
         Box(Modifier.fillMaxSize()) {
-            if (loading || (isJjaptoon && scriptLoading)) {
+            if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            if (!(isJjaptoon && scriptLoading)) androidx.compose.ui.viewinterop.AndroidView(
+            if (!loading) androidx.compose.ui.viewinterop.AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     android.webkit.WebView(context).apply {
@@ -1563,10 +1519,6 @@ private fun SeriesWebScreen(
                         WebViewGuard.harden(settings)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
-                        if (isJjaptoon) {
-                            bindBridge(this)
-                            evaluateJavascript(WebViewGuard.userscriptBridgeJs(), null)
-                        }
                         settings.setSupportZoom(true)
                         settings.builtInZoomControls = true
                         settings.displayZoomControls = false
@@ -1579,27 +1531,8 @@ private fun SeriesWebScreen(
                                     request.url.toString(), initialHost
                                 )
                             }
-                            override fun onPageStarted(
-                                view: android.webkit.WebView?,
-                                u: String?,
-                                favicon: android.graphics.Bitmap?
-                            ) {
-                                super.onPageStarted(view, u, favicon)
-                                if (view != null) {
-                                    if (isJjaptoon) {
-                                        view.evaluateJavascript(WebViewGuard.userscriptBridgeJs(), null)
-                                    }
-                                    WebViewGuard.injectAntiWatermark(view, u, script)
-                                }
-                            }
                             override fun onPageFinished(view: android.webkit.WebView?, u: String?) {
                                 super.onPageFinished(view, u)
-                                if (view != null) {
-                                    if (isJjaptoon) {
-                                        view.evaluateJavascript(WebViewGuard.userscriptBridgeJs(), null)
-                                    }
-                                    WebViewGuard.injectAntiWatermark(view, u, script)
-                                }
                                 loading = false
                             }
                         }
