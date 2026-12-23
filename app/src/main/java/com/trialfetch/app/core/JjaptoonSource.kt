@@ -396,7 +396,8 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
                 .find(pageHtml)?.groupValues?.get(1)?.let(::cleanText)
                 ?.substringBefore(" 무료웹툰")?.trim()?.takeIf { it.isNotBlank() }
                 ?: "Komik $comicId"
-            val urls = signedImages(candOrigin, keys, refererUrl, pageHtml) ?: run {
+            val urls = signedImages(candOrigin, keys, refererUrl, pageHtml)
+            if (urls == null) {
                 lastError = SourceException("Tanda tangan image Jjaptoon gagal (visitsign).")
                 continue
             }
