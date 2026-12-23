@@ -29,19 +29,24 @@ import javax.crypto.spec.SecretKeySpec
  * API publik untuk gambar.
  *
  *  - Cari:    GET {origin}/search?q={q}  → kartu `<a class="comic-card group">`
- *  - Series:  GET {origin}/comics/{id}   → chapter dari `__NUXT_DATA__`
- *              (objek {id, ord, name, dirRan, contentDir, dirPre, sorParams}),
- *              metadata dari `<title>`/JSON-LD.
- *  - Gambar:  halaman reader kini HANYA memuat halaman pertama lewat JS
- *            (SSR-nya kosong). Kunci image (contentDir/dirRan/sorParams)
- *            pindah ke payload SERIES, jadi `chapter()` fetch /comics/{id}.
- *            URL bersih diambil dari `/api/file/visitsign` (RSA+AES,
- *            respons terenkripsi) — satu-satunya jalur byte bersih sekarang.
+ *  - Series:  GET {origin}/comics/{id}   → daftar chapter dari `__NUXT_DATA__`,
+ *              judul + config kripto (pubkey/aesKey/aesIv) dari HTML.
+ *  - Gambar:  metadata chapter (contentDir/dirRan/dirPre/sorParams) diambil
+ *            dari endpoint JSON resmi site, GET {origin}/reader-start?toonId={id}
+ *            &ord={n}&client=1 — pendekatan yang sama dengan userscript
+ *            jjaptoon-save-chapter (endpoint yang dipakai reader-nya sendiri).
+ *            Payload Nuxt halaman series jadi FALLBACK bila endpoint ini mati.
+ *            URL bersih: POST {origin}/api/file/visitsign (RSA-PKCS1 "cartoon"
+ *            di header `sign`, body {val: base64(AES-CBC(array kunci))},
+ *            respons terenkripsi AES) — satu-satunya jalur byte bersih.
+ *            URL signed hidup ±1 jam (X-Amz-Expires: 3600).
  *
  * Catatan: situs memasang watermark di URL derivatif `/_reader/{w}/prod-obj/...`
  * dan host raw `image-*.jjaptoon.net` kini ikut menyajikan versi ber-watermark
  * bila diberi signature reader. Jalur bersih = URL signed hasil visitsign
  * (JPEG asli, tanpa logo Jjaptoon) — terverifikasi live 2026-12 di 011.
+ * Build baru site (2026-12-23) menambah pipeline tile/derivative + R2
+ * (readerImageSourceOrigin), namun metadata & protokol visitsign tidak berubah.
  */
 class JjaptoonSource(private val http: HttpClient) : ComicSource {
 
@@ -347,20 +352,59 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
 
         var lastError: Exception? = null
         for (candOrigin in candidates) {
-            // Kunci image (contentDir/dirRan/sorParams) kini ada di payload
-            // SERIES — halaman reader SSR-nya kosong (image di-load via JS).
-            val seriesUrl = "$candOrigin/comics/$comicId"
             val refererUrl = "$candOrigin/reader/$comicId/$ord"
+            // Halaman series: judul komik, config kripto, dan payload Nuxt
+            // (fallback kunci bila /reader-start tidak bisa dipakai).
             val pageHtml = try {
-                http.getHtmlWithHeaders(seriesUrl, headers(candOrigin))
+                http.getHtmlWithHeaders("$candOrigin/comics/$comicId", headers(candOrigin))
             } catch (e: Exception) {
                 lastError = e
                 continue
             }
-            val page = parseChapterImages(pageHtml, comicId, ord, candOrigin, refererUrl)
-            if (page != null) return page
-            lastError = SourceException(
-                "Kunci image chapter Jjaptoon tidak ditemukan di data series."
+
+            // PRIMARY — pendekatan userscript: endpoint JSON resmi site.
+            val rsBody = try {
+                http.getHtmlWithHeaders(
+                    "$candOrigin/reader-start?toonId=$comicId&ord=$ord&client=1",
+                    headers(candOrigin) + ("Accept" to "application/json, text/plain, */*")
+                )
+            } catch (e: Exception) {
+                null
+            }
+            val rsChapter = (rsBody?.let {
+                runCatching { json.parseToJsonElement(it) }.getOrNull()
+            } as? JsonObject)?.get("chapter") as? JsonObject
+
+            val data = nuxtData(pageHtml)
+            // PRIMARY — pendekatan userscript: kunci dari /reader-start.
+            // FALLBACK — payload Nuxt halaman series bila reader-start kosong
+            // atau metadatanya tidak valid.
+            val keys = rsChapter?.let { keysFromReaderStart(it) }
+                ?: data?.let { imageKeys(it, ord) }
+            val chapterTitle = (rsChapter?.get("name")?.jsonPrimitive?.content?.trim()
+                ?.ifBlank { null }
+                ?: data?.let { chapterNameOf(it, ord) }
+                ?: "${ord}화")
+            if (keys == null) {
+                lastError = SourceException(
+                    "Kunci image chapter Jjaptoon tidak ditemukan (reader-start & Nuxt)."
+                )
+                continue
+            }
+
+            val comicTitle = Regex("""<title[^>]*>([^<]+)</title>""", RegexOption.IGNORE_CASE)
+                .find(pageHtml)?.groupValues?.get(1)?.let(::cleanText)
+                ?.substringBefore(" 무료웹툰")?.trim()?.takeIf { it.isNotBlank() }
+                ?: "Komik $comicId"
+            val urls = signedImages(candOrigin, keys, refererUrl, pageHtml) ?: run {
+                lastError = SourceException("Tanda tangan image Jjaptoon gagal (visitsign).")
+                continue
+            }
+            return ChapterPage(
+                source = source,
+                comicTitle = comicTitle,
+                chapterTitle = chapterTitle,
+                images = urls.mapIndexed { i, u -> ImageRef(u, i + 1) }
             )
         }
         throw lastError ?: SourceException("Chapter Jjaptoon tidak ditemukan")
@@ -377,35 +421,55 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         return null
     }
 
-    private suspend fun parseChapterImages(
-        html: String,
-        comicId: String,
-        ord: String,
-        origin: String,
-        refererUrl: String
-    ): ChapterPage? {
-        val data = nuxtData(html) ?: return null
+    /**
+     * Kunci image dari respons /reader-start (pendekatan userscript
+     * jjaptoon-save-chapter). Persiapan mengikuti builder resmi site:
+     *  - contentDir dinormalisasi ke "cartoon/upload/..." (mengesankan
+     *    "upload/..." jadi "cartoon/upload/..."), divalidasi per-segmen;
+     *  - dirPre "mixed" → ekstensi per-halaman dari sorParams.image_formats,
+     *    selain itu ekstensi tetap (default "webp" bila tak dikenal);
+     *  - padding 3 digit HANYA bila sorParams.image_number_width == 3
+     *    (builder site membulatkan ke pad-3, bukan ke lebar apa pun).
+     * Null bila metadata tidak valid.
+     */
+    private fun keysFromReaderStart(ch: JsonObject): List<String>? {
+        var dir = (ch["contentDir"]?.jsonPrimitive?.content ?: "").trim().trimEnd('/')
+        if (dir.isEmpty()) return null
+        if (dir.startsWith("upload/")) dir = "cartoon/$dir"
+        if (!dir.startsWith("cartoon/upload/")) return null
+        val segs = dir.removePrefix("cartoon/upload/").split('/')
+        val segBad = segs.any {
+            it.isBlank() || it == "." || it == ".." ||
+                it.any { c -> c == '\\' || c == '%' || c == '\u0000' || c in '\u0001'..'\u001f' || c in '\u007f'..'\u009f' }
+        }
+        val asciiBad = segs.size != 2 && segs.any { !it.matches(Regex("[A-Za-z0-9_-]+")) }
+        if (segBad || asciiBad) return null
 
-        // Judul komik dari <title> series; judul chapter dari Nuxt (field
-        // `name`), fallback "N화".
-        val pageTitle = Regex("""<title[^>]*>([^<]+)</title>""", RegexOption.IGNORE_CASE)
-            .find(html)?.groupValues?.get(1)?.let(::cleanText).orEmpty()
-        val comicTitle = pageTitle.substringBefore(" 무료웹툰").trim()
-            .ifBlank { "Komik $comicId" }
-        val chapterTitle = chapterNameOf(data, ord) ?: "${ord}화"
+        val preRaw = (ch["dirPre"]?.jsonPrimitive?.content ?: "")
+            .trim().lowercase().removePrefix(".")
+        val pre = if (preRaw == "mixed") "mixed"
+            else if (preRaw in setOf("avif", "bmp", "gif", "jpg", "jpeg", "png", "webp")) preRaw
+            else "webp"
+        val total = (ch["dirRan"]?.jsonPrimitive?.intOrNull ?: 0).coerceIn(0, 2000)
+        if (total == 0) return null
 
-        // Jalur satu-satunya (2026-12): minta tanda tangan untuk SEMUA
-        // halaman dari dirRan. Halaman reader tidak lagi menyisipkan URL
-        // gambar server-side, jadi tak ada fallback SSR.
-        val keys = imageKeys(data, ord) ?: return null
-        val urls = signedImages(origin, keys, refererUrl, html) ?: return null
-        if (urls.isEmpty()) return null
-        val images = urls.mapIndexed { i, u -> ImageRef(u, i + 1) }
-        return ChapterPage(
-            source = source,
-            comicTitle = comicTitle,
-            chapterTitle = chapterTitle,
-            images = images
-        )
+        val sor = when (val el = ch["sorParams"]) {
+            is JsonObject -> el
+            is JsonPrimitive -> runCatching { json.parseToJsonElement(el.content) }
+                .getOrNull() as? JsonObject
+            else -> null
+        }
+        val pad3 = sor?.get("image_number_width")?.jsonPrimitive?.intOrNull == 3
+        val validExt = setOf("avif", "bmp", "gif", "jpg", "jpeg", "png", "webp")
+        val formats = if (pre == "mixed")
+            sor?.get("image_formats")?.jsonArray
+                ?.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { c -> c in validExt } }
+                ?.takeIf { it.size == total && it.none { e -> e == null } }
+        else null
+
+        val exts = if (formats != null) formats else List(total) { pre }
+        return (1..total).map { i ->
+            "$dir/${if (pad3) i.toString().padStart(3, '0') else i}.${exts[i - 1]}"
+        }
     }
 }
