@@ -7,7 +7,7 @@ package com.trialfetch.app.core
  * (worker.js: searchGoodtoon + handler /manga/{slug}/{n}/ + series AJAX).
  *
  *  - Cari:    GET {base}/?q={q} lewat redirector goodtoon.top (selalu 301
- *             ke domain aktif), fallback www.goodtoon016.com. Kartu hasil
+ *             ke domain aktif), fallback www.goodtoon018.com. Kartu hasil
  *             <a class="card">, judul dari alt cover atau div.subject.
  *  - Series:  metadata dari halaman /manga/{slug}/, daftar chapter dari
  *             POST {origin}/manga/{slug}/ajax/chapters/?t=1 yang WAJIB
@@ -23,9 +23,10 @@ class GoodtoonSource(private val http: HttpClient) : ComicSource {
 
     private companion object {
         const val REDIRECTOR = "https://goodtoon.top"
-        // 015 kini hanya relay 301 ke 016; fallback menunjuk domain
-        // hidup supaya tidak menambah hop bila redirector mati.
-        const val FALLBACK_BASE = "https://www.goodtoon016.com"
+        // 016 kini hanya relay 301 ke 018 (domain aktif 2026-12-24);
+        // fallback menunjuk domain hidup supaya tidak menambah hop bila
+        // redirector mati.
+        const val FALLBACK_BASE = "https://www.goodtoon018.com"
         const val DESKTOP_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
