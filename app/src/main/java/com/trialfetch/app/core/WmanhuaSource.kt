@@ -154,8 +154,16 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
     }
 
     private suspend fun fetchAllChapters(comicId: String, fallbackHtml: String): List<Chapter> {
+        // API series hanya menerima comicId NUMERIK: comic berslug (varian
+        // "高清版", mis. "doupocangqiong") dibalas {"code":50,"message":
+        // "路由参数错误！"}. ContentId numeriknya diambil dari link chapter
+        // di halaman HTML (/chapter/{contentId}-{chapterId}.html), lalu
+        // dipakai untuk POST API.
+        val apiId = if (comicId.all { it.isDigit() }) comicId else
+            Regex("""/chapter/(\d+)-[a-z0-9-]+\.html""", RegexOption.IGNORE_CASE)
+                .find(fallbackHtml)?.groupValues?.get(1) ?: comicId
         runCatching {
-            val json = http.postJson("$base/comic/$comicId", "{}", referer = "$base/comic/$comicId.html")
+            val json = http.postJson("$base/comic/$apiId", "{}", referer = "$base/comic/$comicId.html")
             val root = Json.parseToJsonElement(json).jsonObject
             if (root["code"]?.jsonPrimitive?.content == "0") {
                 val list = root["data"]?.jsonObject?.get("chapters")
