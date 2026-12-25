@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -127,10 +127,7 @@ private fun SavedTile(
     onRemove: () -> Unit
 ) {
     BrutalCard(
-        // matchParentSize: di grid 2 kolom, semua kartu di satu baris punya
-        // tinggi yang sama (mengikuti kartu tertinggi). Tanpa ini, judul
-        // 2 baris membuat pasangannya terlihat pendek/asimetris.
-        modifier = Modifier.matchParentSize().fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(Space.sm),
         onClick = onClick
     ) {
@@ -168,12 +165,23 @@ private fun SavedTile(
             }
         }
         Spacer(Modifier.height(Space.sm))
-        Text(
-            series.title,
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        // Area judul setinggi 2 baris: placeholder tak terlihat menjamin
+        // kartu ber-judul 1 baris tetap setinggi kartunya yang 2 baris,
+        // jadi baris grid 2 kolom tetap simetris.
+        Box {
+            Text(
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                style = MaterialTheme.typography.titleSmall,
+                color = Color.Transparent,
+                maxLines = 2
+            )
+            Text(
+                series.title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Text(
             series.source.displayName,
             style = MaterialTheme.typography.labelSmall,
