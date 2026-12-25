@@ -408,7 +408,6 @@ class ComicRepository(
     private fun isTransientSearchError(e: Throwable): Boolean =
         e is HttpException && e.code in TRANSIENT_HTTP ||
             e is java.net.SocketTimeoutException ||
-            e is java.net.ConnectTimeoutException ||
             (e.cause != null && isTransientSearchError(e.cause!!))
 
     /**
