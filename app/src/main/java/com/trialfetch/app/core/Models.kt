@@ -28,6 +28,21 @@ data class SearchResult(
     val seriesUrl: String = ""
 )
 
+/**
+ * Kegagalan pencarian per-sumber pada mode "semua sumber".
+ * [reason] memakai kalimat yang sudah bisa dibaca pengguna.
+ */
+data class SearchFailure(
+    val source: Source,
+    val reason: String
+)
+
+/** Hasil pencarian lintas sumber: daftar hasil + sumber yang gagal. */
+data class SearchOutcome(
+    val results: List<SearchResult>,
+    val failures: List<SearchFailure> = emptyList()
+)
+
 data class Chapter(
     val chapterId: String,
     val title: String,

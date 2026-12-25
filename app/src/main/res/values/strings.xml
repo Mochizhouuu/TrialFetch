@@ -18,6 +18,8 @@
     <string name="empty_downloads">Belum ada unduhan yang selesai.</string>
     <string name="see_downloads">Lihat unduhan</string>
     <string name="result_count">%1$d judul ditemukan</string>
+    <string name="search_failures_title">%1$d sumber tidak membalas pencarian</string>
+    <string name="search_failures_more">%1$d sumber lainnya juga gagal</string>
     <string name="url_dialog_title">Buka dari URL</string>
     <string name="url_dialog_text">Tempel link series atau chapter dari situs yang didukung.</string>
     <string name="url_hint">manwang.net/book/…</string>
@@ -124,6 +126,7 @@
     <string name="series_back">Kembali</string>
     <string name="series_open_web">Buka halaman situs asli</string>
     <string name="series_refresh">Muat ulang daftar chapter</string>
+    <string name="series_refresh_short">Muat ulang</string>
     <string name="series_open_web_short">Buka web</string>
     <string name="series_bookmark_add">Simpan series</string>
     <string name="series_bookmark_remove">Hapus dari simpanan</string>

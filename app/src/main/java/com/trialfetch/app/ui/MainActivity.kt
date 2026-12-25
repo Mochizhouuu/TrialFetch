@@ -435,23 +435,10 @@ fun AppRoot(
                         }
                     }
                 )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(MaterialTheme.colorScheme.onBackground)
-                )
             }
         },
         bottomBar = {
-            // BottomNav brutal: garis tinta atas 3dp, bukan Material polos.
             Column {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(MaterialTheme.colorScheme.onBackground)
-                )
                 NavigationBar(
                     containerColor = MaterialTheme.colorScheme.surface
                 ) {
@@ -567,7 +554,8 @@ fun AppRoot(
                         storageGranted = storageGranted,
                         onReset = vm::clearSearch,
                         recentDownloads = queueItems,
-                        onOpenDownloads = { nav.navigate(Routes.DOWNLOADS) }
+                        onOpenDownloads = { nav.navigate(Routes.DOWNLOADS) },
+                        failures = searchState.failures
                     )
                 }
                 composable(
@@ -1364,11 +1352,6 @@ private fun SeriesHeader(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier
-                        .border(
-                            2.dp,
-                            MaterialTheme.colorScheme.onBackground,
-                            RoundedCornerShape(8.dp)
-                        )
                         .background(
                             MaterialTheme.colorScheme.primary,
                             RoundedCornerShape(8.dp)
@@ -1499,12 +1482,6 @@ private fun SeriesWebScreen(
                 )
             }
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(MaterialTheme.colorScheme.onBackground)
-        )
         Box(Modifier.fillMaxSize()) {
             if (loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -2135,7 +2112,7 @@ private fun ReaderCircleButton(
                 else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
                 shape
             )
-            .border(2.dp, MaterialTheme.colorScheme.onBackground, shape)
+            .border(2.dp, MaterialTheme.colorScheme.outline, shape)
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {

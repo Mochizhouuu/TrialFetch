@@ -95,7 +95,8 @@ fun HomeScreen(
     storageGranted: Boolean,
     onReset: () -> Unit,
     recentDownloads: List<QueueItem> = emptyList(),
-    onOpenDownloads: () -> Unit = {}
+    onOpenDownloads: () -> Unit = {},
+    failures: List<com.trialfetch.app.core.SearchFailure> = emptyList()
 ) {
     var showUrlDialog by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -224,6 +225,10 @@ fun HomeScreen(
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
+        if (failures.isNotEmpty()) {
+            Spacer(Modifier.height(Space.xs))
+            SearchFailures(failures)
+        }
         Spacer(Modifier.height(Space.sm))
 
         if (results.isNotEmpty()) {
@@ -302,6 +307,48 @@ private fun SectionLabel(text: String) {
         style = MaterialTheme.typography.titleMedium,
         modifier = Modifier.padding(bottom = Space.sm).semantics { heading() }
     )
+}
+
+/**
+ * Catatan sumber yang tidak membalas pada pencarian lintas sumber.
+ * Menampilkan hingga 4 alasan; sisanya diringkas. Tanpa ini, pengguna
+ * hanya melihat "beberapa source tidak bisa" tanpa tahu mana dan mengapa.
+ */
+@Composable
+private fun SearchFailures(failures: List<com.trialfetch.app.core.SearchFailure>) {
+    val shown = failures.take(4)
+    val extra = failures.size - shown.size
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.search_failures_title, failures.size),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        shown.forEach { f ->
+            val name = f.source.displayName
+            val label = if (f.reason.contains(name, ignoreCase = true)) {
+                f.reason
+            } else {
+                "$name: ${f.reason}"
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = Space.xs)
+            )
+        }
+        if (extra > 0) {
+            Text(
+                stringResource(R.string.search_failures_more, extra),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Space.xs)
+            )
+        }
+    }
 }
 
 @Composable

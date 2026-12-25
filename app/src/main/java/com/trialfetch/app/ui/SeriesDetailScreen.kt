@@ -53,6 +53,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -164,35 +166,37 @@ fun SeriesDetailScreen(
                         }
                     }
                     Spacer(Modifier.height(Space.md))
+                    // Tiga kolom aksi simetris: ikon + label pendek di bawah,
+                    // sehingga fungsi tiap tombol jelas (sebelumnya tiga ikon
+                    // polos tanpa label — membingungkan dan "tercolok").
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.sm)
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs)
                     ) {
-                        IconButton(onClick = onToggleBookmark) {
-                            Icon(
-                                if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                contentDescription = stringResource(
-                                    if (isBookmarked) R.string.series_saved else R.string.series_save
-                                ),
-                                tint = if (isBookmarked) LocalExtraColors.current.pink
-                                else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        IconButton(onClick = onOpenWeb) {
-                            Icon(
-                                Icons.Default.Public,
-                                contentDescription = stringResource(R.string.series_open_web),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        IconButton(onClick = onRefresh) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = stringResource(R.string.series_refresh),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        SeriesAction(
+                            icon = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                            label = stringResource(
+                                if (isBookmarked) R.string.series_saved else R.string.series_save
+                            ),
+                            tint = if (isBookmarked) LocalExtraColors.current.pink
+                            else MaterialTheme.colorScheme.onSurface,
+                            onClick = onToggleBookmark,
+                            modifier = Modifier.weight(1f)
+                        )
+                        SeriesAction(
+                            icon = Icons.Default.Public,
+                            label = stringResource(R.string.series_open_web_short),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            onClick = onOpenWeb,
+                            modifier = Modifier.weight(1f)
+                        )
+                        SeriesAction(
+                            icon = Icons.Default.Refresh,
+                            label = stringResource(R.string.series_refresh_short),
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            onClick = onRefresh,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     if (info.synopsis.isNotBlank()) {
                         Spacer(Modifier.height(Space.md))
@@ -253,7 +257,11 @@ fun SeriesDetailScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        TextButton(onClick = { lastChapter?.let { onContinue(it, lastRead?.page ?: 0) } }) {
+                        Button(
+                            onClick = { lastChapter?.let { onContinue(it, lastRead?.page ?: 0) } },
+                            enabled = lastChapter != null,
+                            modifier = Modifier.heightIn(min = Space.touch)
+                        ) {
                             Text(stringResource(R.string.series_continue))
                         }
                     }
@@ -488,5 +496,42 @@ private fun ChapterLine(
                 }
             }
         }
+    }
+}
+
+/**
+ * Satu kolom aksi series: ikon di atas, label pendek di bawah, lebar sama
+ * untuk ketiga kolom. Target sentuh minimal [Space.touch].
+ */
+@Composable
+private fun SeriesAction(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(Space.md))
+            .clickable(onClick = onClick)
+            .heightIn(min = Space.touch)
+            .padding(vertical = Space.xs),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(Space.xl)
+        )
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

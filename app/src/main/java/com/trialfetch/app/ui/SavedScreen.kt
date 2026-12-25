@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -126,7 +127,10 @@ private fun SavedTile(
     onRemove: () -> Unit
 ) {
     BrutalCard(
-        modifier = Modifier.fillMaxWidth(),
+        // matchParentSize: di grid 2 kolom, semua kartu di satu baris punya
+        // tinggi yang sama (mengikuti kartu tertinggi). Tanpa ini, judul
+        // 2 baris membuat pasangannya terlihat pendek/asimetris.
+        modifier = Modifier.matchParentSize().fillMaxWidth(),
         contentPadding = PaddingValues(Space.sm),
         onClick = onClick
     ) {

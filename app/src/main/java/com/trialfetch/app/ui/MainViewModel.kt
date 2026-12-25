@@ -37,7 +37,9 @@ data class SearchUiState(
     val results: List<SearchResult> = emptyList(),
     val error: String? = null,
     /** true saat memakai mode "cari di semua sumber" (default). */
-    val allSources: Boolean = true
+    val allSources: Boolean = true,
+    /** Sumber yang gagal/memblokir pada mode semua-sumber, untuk ditampilkan. */
+    val failures: List<com.trialfetch.app.core.SearchFailure> = emptyList()
 )
 
 data class SeriesUiState(
@@ -407,26 +409,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onSourceChange(s: Source) {
-        _search.value = _search.value.copy(source = s, results = emptyList(), error = null, allSources = false)
+        _search.value = _search.value.copy(source = s, results = emptyList(), error = null, allSources = false, failures = emptyList())
     }
 
     /** Mode pencarian lintas sumber: satu query dijalankan ke semua sumber. */
     fun searchAllSources() {
-        _search.value = _search.value.copy(allSources = true, results = emptyList(), error = null)
+        _search.value = _search.value.copy(allSources = true, results = emptyList(), error = null, failures = emptyList())
     }
 
     fun doSearch() {
         val st = _search.value
         if (st.query.isBlank() || st.loading) return
-        _search.value = st.copy(loading = true, error = null, results = emptyList())
+        _search.value = st.copy(loading = true, error = null, results = emptyList(), failures = emptyList())
         viewModelScope.launch {
             try {
-                val res = if (st.allSources) {
-                    repo.searchAll(st.query.trim())
+                if (st.allSources) {
+                    val outcome = repo.searchAll(st.query.trim())
+                    _search.value = _search.value.copy(
+                        loading = false,
+                        results = outcome.results,
+                        failures = outcome.failures
+                    )
                 } else {
-                    repo.search(st.source, st.query.trim())
+                    val res = repo.search(st.source, st.query.trim())
+                    _search.value = _search.value.copy(loading = false, results = res)
                 }
-                _search.value = _search.value.copy(loading = false, results = res)
             } catch (e: CloudflareChallengeException) {
                 _search.value = _search.value.copy(
                     loading = false,

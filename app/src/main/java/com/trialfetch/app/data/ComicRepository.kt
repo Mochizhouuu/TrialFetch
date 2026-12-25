@@ -12,6 +12,7 @@ import com.trialfetch.app.core.CloudflareChallengeException
 import com.trialfetch.app.core.ComicSource
 import com.trialfetch.app.core.findCloudflareChallenge
 import com.trialfetch.app.core.HttpClient
+import com.trialfetch.app.core.HttpException
 import com.trialfetch.app.core.ReaderPage
 import com.trialfetch.app.core.ImageCrypto
 import com.trialfetch.app.core.ImageFormat
@@ -20,6 +21,8 @@ import com.trialfetch.app.core.MangaGekoSource
 import com.trialfetch.app.core.ManhuahaoSource
 import com.trialfetch.app.core.HipmhSource
 import com.trialfetch.app.core.ManwangSource
+import com.trialfetch.app.core.SearchFailure
+import com.trialfetch.app.core.SearchOutcome
 import com.trialfetch.app.core.SearchResult
 import com.trialfetch.app.core.SeriesInfo
 import com.trialfetch.app.core.Source
@@ -394,27 +397,56 @@ class ComicRepository(
     private fun unwrapCloudflare(e: Exception): Exception =
         e.findCloudflareChallenge() ?: e
 
+    private val TRANSIENT_HTTP = setOf(408, 429, 500, 502, 503, 504)
+
+    /**
+     * Cek (sepanjang rantai cause) apakah error bersifat transient: kode
+     * HTTP 408/429/5xx, atau timeout socket/koneksi. Parameter [e] dibuat
+     * [Throwable] karena sumber membungkus error aslinya di
+     * SourceException.cause.
+     */
+    private fun isTransientSearchError(e: Throwable): Boolean =
+        e is HttpException && e.code in TRANSIENT_HTTP ||
+            e is java.net.SocketTimeoutException ||
+            e is java.net.ConnectTimeoutException ||
+            (e.cause != null && isTransientSearchError(e.cause!!))
+
+    /**
+     * Pencarian per-sumber. Satu retry dengan jeda 3 detik untuk error
+     * transient (429 rate-limit, 5xx, timeout) — tanpa ini sumber yang
+     * sering dibatasi (mis. Manhuahao) terasa "acak-acak tidak bisa
+     * dicari" padahal hanya sedang rate-limit. Error persisten &
+     * "tidak ada hasil" langsung diteruskan.
+     */
     suspend fun search(source: Source, query: String): List<SearchResult> {
-        try {
-            return sources[source]?.search(query)
-                ?: throw SourceException("Sumber ${source.displayName} belum didukung")
+        val src = sources[source]
+            ?: throw SourceException("Sumber ${source.displayName} belum didukung")
+        return try {
+            src.search(query)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (e: CloudflareChallengeException) {
-            throw e
         } catch (e: Exception) {
-            throw unwrapCloudflare(e)
+            if (isTransientSearchError(e)) {
+                kotlinx.coroutines.delay(3_000)
+                src.search(query)
+            } else {
+                throw unwrapCloudflare(e)
+            }
         }
     }
 
     /**
      * Cari di semua sumber secara paralel. Sumber yang gagal tidak
-     * menggagalkan hasil sumber lain; error-nya dilog saja.
+     * menggagalkan hasil sumber lain; kegagalannya dikembalikan lewat
+     * [SearchOutcome.failures] supaya UI bisa menampilkan sumber mana yang
+     * tidak membalas dan alasannya (sebelumnya hanya dilog, sehingga
+     * pengguna melihat "beberapa source tidak bisa" tanpa penjelasan).
      */
-    suspend fun searchAll(query: String): List<SearchResult> = coroutineScope {
+    suspend fun searchAll(query: String): SearchOutcome = coroutineScope {
         // Maks 4 per grup, dan tiap request diberi delay acak kecil:
         // menembak 9 URL serentak bisa memicu rate-limit sumber.
         val flat = mutableListOf<List<SearchResult>>()
+        val failures = java.util.concurrent.CopyOnWriteArrayList<SearchFailure>()
         // Sumber yang kena challenge dicatat: kalau SEMUA gagal karena
         // Cloudflare, lempar challenge-nya supaya layar verifikasi muncul
         // (sebelumnya error-nya tenggelam jadi list kosong).
@@ -429,7 +461,15 @@ class ComicRepository(
                         throw e
                     } catch (e: Exception) {
                         e.findCloudflareChallenge()?.let { blocked.compareAndSet(null, it) }
-                        Log.w("ComicRepository", "pencarian ${src.source.displayName} gagal: ${e.message}")
+                        // "Tidak ada hasil" = katalog sumber memang tidak
+                        // memuat judul itu, BUKAN kegagalan jaringan.
+                        // Dicatat sebagai kegagalan malah membingungkan
+                        // ("N sumber tidak membalas") untuk query yang
+                        // wajar tak ada di katalog.
+                        if (e.message?.startsWith("Tidak ada hasil") != true) {
+                            Log.w("ComicRepository", "pencarian ${src.source.displayName} gagal: ${e.message}")
+                            failures += SearchFailure(src.source, e.message ?: "Gagal mencari")
+                        }
                         emptyList()
                     }
                 }
@@ -437,11 +477,11 @@ class ComicRepository(
             flat.add(batch)
         }
         val results = flat.flatten().distinctBy { "${it.source.id}::${it.comicId}" }
-        if (results.isEmpty()) {
+        if (results.isEmpty() && failures.isEmpty()) {
             blocked.get()?.let { throw it }
-            throw SourceException("Pencarian lintas sumber tidak menghasilkan apa pun")
+            throw SourceException("Tidak ada hasil untuk \"$query\" di semua sumber")
         }
-        results
+        SearchOutcome(results = results, failures = failures)
     }
     suspend fun series(source: Source, comicId: String): SeriesInfo {
         try {
