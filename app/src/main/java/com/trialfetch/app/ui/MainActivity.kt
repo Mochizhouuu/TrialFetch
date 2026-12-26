@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.activity.enableEdgeToEdge
@@ -107,8 +108,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -235,6 +234,13 @@ class MainActivity : ComponentActivity() {
 }
 
 private const val EXIT_PRESS_WINDOW_MS = 2000L
+
+/**
+ * Alpha latar bilah reader: cukup tembus pandang agar gambar di baliknya
+ * masih terasa, tetapi tetap lolos kontras teks di latar terburuk
+ * (surface 0.86 di atas gambar hitam/putih: onSurfaceVariant >= 4.5:1).
+ */
+private const val READER_BAR_ALPHA = 0.86f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1846,6 +1852,19 @@ private fun ReaderScreen(
                         onPageChange(currentPage, list.size)
                     }
                 }
+                // Slider di panel bawah: batalkan target lama saat digeser
+                // cepat supaya hanya halaman terakhir yang dikejar.
+                var seekJob by remember { mutableStateOf<Job?>(null) }
+                val seekToPage: (Int) -> Unit = { logical ->
+                    seekJob?.cancel()
+                    seekJob = readerScope.launch {
+                        if (mode == ReaderMode.WEBTOON) {
+                            vList.scrollToItem(logical)
+                        } else {
+                            hState.scrollToPage(logical)
+                        }
+                    }
+                }
                 val setLock: (Boolean) -> Unit = { locked ->
                     if (locked != pagerLocked) pagerLocked = locked
                 }
@@ -1898,9 +1917,10 @@ private fun ReaderScreen(
                 // tinta/border — bersih di atas gambar. Sembunyi/tampil
                 // mengikuti ketukan.
                 var menuOpen by remember { mutableStateOf(false) }
-                // Latar solid: bilah kontrol selalu terpisah bersih dari
-                // gambar di baliknya, bukan "tenggelam".
-                val barBg = MaterialTheme.colorScheme.surface
+                // Latar bilah semi-transparan (surface 86%): gambar di
+                // baliknya tetap terlihat samar, tanpa garis border di
+                // bilah atas. Kontras teks/ikon tetap dihitung aman.
+                val barBg = MaterialTheme.colorScheme.surface.copy(alpha = READER_BAR_ALPHA)
                 AnimatedVisibility(
                     visible = menusVisible,
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -2013,10 +2033,10 @@ private fun ReaderScreen(
                             }
                         }
                 }
-                // Bilah bawah: panel kontrol solid bertepi tipis dengan
-                // sudut atas membulat. Berisi navigator chapter terpusat,
-                // slider penuh (area sentuh 48dp), lalu tiga tile aksi
-                // sama lebar (Daftar / mode baca / Unduh).
+                // Bilah bawah: panel kontrol semi-transparan bertepi tipis
+                // dengan sudut atas membulat. Berisi navigator chapter
+                // terpusat, penggeser halaman kustom (area sentuh 48dp),
+                // lalu tiga tile aksi sama lebar (Daftar / mode baca / Unduh).
                 AnimatedVisibility(
                     visible = menusVisible,
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -2071,29 +2091,15 @@ private fun ReaderScreen(
                             )
                         }
                         Spacer(Modifier.height(Space.xs))
-                        Slider(
-                            value = currentPage.toFloat()
-                                .coerceIn(0f, (list.size - 1).coerceAtLeast(0).toFloat()),
-                            onValueChange = { v ->
-                                val logical = v.toInt().coerceIn(0, list.size - 1)
-                                readerScope.launch {
-                                    if (mode == ReaderMode.WEBTOON) {
-                                        vList.scrollToItem(logical)
-                                    } else {
-                                        hState.scrollToPage(logical)
-                                    }
-                                }
-                            },
-                            valueRange = 0f..(list.size - 1).coerceAtLeast(1).toFloat(),
-                            steps = (list.size - 2).coerceAtLeast(0),
+                        ReaderPageSlider(
+                            value = currentPage,
+                            max = list.lastIndex.coerceAtLeast(0),
+                            description = stringResource(R.string.reader_page_slider),
+                            onSeek = seekToPage,
+                            reversed = rtl,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = Space.md),
-                            colors = SliderDefaults.colors(
-                                thumbColor = extra.blue,
-                                activeTrackColor = extra.blue,
-                                inactiveTrackColor = extra.outline
-                            )
+                                .padding(horizontal = Space.md)
                         )
                         Spacer(Modifier.height(Space.xs))
                         Row(

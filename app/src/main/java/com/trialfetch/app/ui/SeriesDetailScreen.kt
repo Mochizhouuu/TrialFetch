@@ -55,7 +55,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -149,6 +151,7 @@ fun SeriesDetailScreen(
                         )
                         Spacer(Modifier.width(Space.md))
                         val ctx = LocalContext.current
+                        val haptics = LocalHapticFeedback.current
                         val copiedMsg = stringResource(R.string.series_title_copied)
                         Column(Modifier.weight(1f)) {
                             // Judul series di body: sebelumnya hanya ada di
@@ -173,6 +176,11 @@ fun SeriesDetailScreen(
                                                     android.content.ClipData.newPlainText(
                                                         "judul komik", info.title
                                                     )
+                                                )
+                                                // Getar singkat mengiringi toast
+                                                // "Judul disalin".
+                                                haptics.performHapticFeedback(
+                                                    HapticFeedbackType.LongPress
                                                 )
                                                 android.widget.Toast
                                                     .makeText(ctx, copiedMsg, android.widget.Toast.LENGTH_SHORT)

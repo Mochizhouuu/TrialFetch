@@ -47,8 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -465,6 +467,7 @@ private fun DownloadRow(item: QueueItem, onClick: () -> Unit) {
 @Composable
 private fun ResultRow(r: SearchResult, onClick: () -> Unit) {
     val ctx = LocalContext.current
+    val haptics = LocalHapticFeedback.current
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = Space.touch),
         verticalAlignment = Alignment.CenterVertically
@@ -486,6 +489,8 @@ private fun ResultRow(r: SearchResult, onClick: () -> Unit) {
                     val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                         as android.content.ClipboardManager
                     cm.setPrimaryClip(android.content.ClipData.newPlainText("judul komik", r.title))
+                    // Getar singkat mengiringi toast "Judul disalin".
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     Toast.makeText(ctx, R.string.title_copied, Toast.LENGTH_SHORT).show()
                 }
             )
