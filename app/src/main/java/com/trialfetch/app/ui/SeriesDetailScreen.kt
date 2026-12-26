@@ -393,7 +393,7 @@ fun SeriesDetailScreen(
                 Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surface)
-                    .border(2.dp, LocalExtraColors.current.ink)
+                    .border(1.dp, MaterialTheme.colorScheme.outline)
                     .padding(horizontal = Space.lg, vertical = Space.sm)
             ) {
                 BrutalButton(
@@ -432,7 +432,6 @@ private fun ChapterLine(
     val extra = LocalExtraColors.current
     BrutalCard(
         modifier = Modifier.fillMaxWidth(),
-        shadowOffset = 2.dp,
         contentPadding = PaddingValues(horizontal = Space.md, vertical = Space.sm),
         onClick = { if (selecting) onToggleSelect() else onRead() }
     ) {

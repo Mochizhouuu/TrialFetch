@@ -43,8 +43,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * "Ledger berani": kartu dan tombol punya tepi tegas + bayangan offset solid.
- * Saat ditekan, konten bergeser ke posisi bayangan dan bayangannya hilang.
+ * Gaya lembut: kertas krem, tepi tipis (1dp outline), tanpa bayangan
+ * offset. Aksen pastel tetap dipakai sebagai kode makna (pink =
+ * aktif/simpanan, merah = CTA). Saat tombol/kartu ditekan, umpan
+ * balik berupa ripple standar.
  */
 private val CardShape = RoundedCornerShape(8.dp)
 private val PillShape = RoundedCornerShape(24.dp)
@@ -141,9 +143,14 @@ fun BrutalCard(
     modifier: Modifier = Modifier,
     background: Color = LocalExtraColors.current.cardLight,
     shape: Shape = CardShape,
-    borderColor: Color = LocalExtraColors.current.ink,
-    borderWidth: Dp = 1.5.dp,
-    shadowOffset: Dp = 3.dp,
+    borderColor: Color = MaterialTheme.colorScheme.outline,
+    borderWidth: Dp = 1.dp,
+    /**
+     * Offset bayangan (stempel). Default 0 = tanpa bayangan (gaya lembut).
+     * Caller yang memintas eksplisit (mis. 2.dp) tetap mendapat
+     * bayangan + efek geser saat ditekan.
+     */
+    shadowOffset: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(Space.md),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -151,7 +158,7 @@ fun BrutalCard(
     val extra = LocalExtraColors.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val shift = if (pressed && onClick != null) shadowOffset else 0.dp
+    val shift = if (pressed && onClick != null && shadowOffset > 0.dp) shadowOffset else 0.dp
     val base = modifier
         .offset(x = shift, y = shift)
         .then(
@@ -165,8 +172,7 @@ fun BrutalCard(
         modifier = if (onClick != null) {
             base.clickable(
                 onClick = onClick,
-                interactionSource = interaction,
-                indication = null
+                interactionSource = interaction
             )
         } else base,
         color = Color.Transparent,
@@ -187,13 +193,7 @@ fun BrutalButton(
 ) {
     val extra = LocalExtraColors.current
     val cta = background == extra.yellow
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val shift = if (pressed && enabled) 3.dp else 0.dp
-    val buttonModifier = modifier
-        .heightIn(min = Space.touch)
-        .offset(x = shift, y = shift)
-        .then(if (cta && enabled && !pressed) Modifier.hardShadow(extra.shadow, 3.dp, CardShape) else Modifier)
+    val buttonModifier = modifier.heightIn(min = Space.touch)
 
     if (cta) {
         Button(
@@ -201,8 +201,7 @@ fun BrutalButton(
             modifier = buttonModifier,
             enabled = enabled,
             shape = CardShape,
-            interactionSource = interaction,
-            border = androidx.compose.foundation.BorderStroke(2.dp, extra.ink),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             colors = ButtonDefaults.buttonColors(
                 containerColor = extra.red,
                 contentColor = Color.White
@@ -216,8 +215,7 @@ fun BrutalButton(
             modifier = buttonModifier,
             enabled = enabled,
             shape = CardShape,
-            interactionSource = interaction,
-            border = androidx.compose.foundation.BorderStroke(1.5.dp, extra.ink),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
         ) {
             Text(text, style = MaterialTheme.typography.labelLarge)
@@ -269,7 +267,7 @@ fun BrutalDashedBox(
     Box(
         modifier = modifier
             .background(MaterialTheme.colorScheme.surfaceVariant, CardShape)
-            .border(1.5.dp, borderColor, CardShape)
+            .border(1.dp, borderColor, CardShape)
             .padding(Space.lg),
         contentAlignment = Alignment.Center
     ) {
@@ -294,7 +292,7 @@ fun BrutalAvatar(
         modifier = modifier
             .size(size)
             .background(background, CardShape)
-            .border(1.5.dp, LocalExtraColors.current.ink, CardShape),
+            .border(1.dp, MaterialTheme.colorScheme.outline, CardShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
