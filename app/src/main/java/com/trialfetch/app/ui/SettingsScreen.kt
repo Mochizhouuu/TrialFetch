@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -158,14 +159,16 @@ fun SettingsScreen(
                     onClick = onExportBackup,
                     modifier = Modifier.weight(1f),
                     background = LocalExtraColors.current.blue,
-                    contentColor = LocalExtraColors.current.onAccent
+                    // onAccent gelap di tema gelap membuat teks "hilang" di
+                    // OutlinedButton — pakai onSurface yang selalu kontras.
+                    contentColor = MaterialTheme.colorScheme.onSurface
                 )
                 BrutalButton(
                     text = stringResource(R.string.settings_restore_short),
                     onClick = onImportBackup,
                     modifier = Modifier.weight(1f),
                     background = LocalExtraColors.current.blue,
-                    contentColor = LocalExtraColors.current.onAccent
+                    contentColor = MaterialTheme.colorScheme.onSurface
                 )
             }
             SettingAction(
@@ -221,13 +224,20 @@ fun SettingsScreen(
 @Composable
 private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column {
-        // Judul seksi: label lembut tanpa titik aksen melayang di atasnya
-        // (titik itu tidak sejajar dan terasa "tercolok").
+        // Judul seksi tinta + aksen pink pendek: identitas yang sama dengan
+        // layar lain (label abu-abu polos tadi terasa "tidak bertema").
         Text(
             title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() }
+        )
+        Spacer(Modifier.height(Space.xs))
+        Box(
+            Modifier
+                .width(Space.lg)
+                .height(2.dp)
+                .background(LocalExtraColors.current.pink)
         )
         Spacer(Modifier.height(Space.sm))
         // Kartu permukaan + tepi tipis, selaras dengan gaya lembut aplikasi.
@@ -255,14 +265,13 @@ private fun SettingChoice(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = Space.touch)
-            .padding(vertical = Space.sm),
+            .heightIn(min = Space.touch),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Teks judul/deskripsi sengaja TIDAK clickable: hanya kontrol nilai
         // di kanan yang membuka dialog, supaya tidak terasa seperti tombol.
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(Space.xs))
             Text(
                 description,
@@ -351,12 +360,11 @@ private fun SettingSwitch(
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = Space.touch)
-            .padding(vertical = Space.sm),
+            .heightIn(min = Space.touch),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(Space.xs))
             Text(
                 description,
@@ -391,7 +399,7 @@ private fun SettingAction(
         // berbagi baris: dulu menyebabkan judul terpotong per kata.
         Text(
             title,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleSmall,
             color = if (enabled) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
@@ -409,7 +417,7 @@ private fun SettingAction(
                 Modifier
                     .align(Alignment.End)
                     .clickable(onClick = onClick)
-                    .background(MaterialTheme.colorScheme.surface, SettingShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant, SettingShape)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SettingShape)
                     .heightIn(min = Space.touch)
                     .padding(horizontal = Space.md),

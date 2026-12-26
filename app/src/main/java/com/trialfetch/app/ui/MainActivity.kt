@@ -96,6 +96,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -843,12 +847,32 @@ private fun RowScope.BottomTab(
         animationSpec = tween(200),
         label = "tabIconColor"
     )
+    // Animasi dipilih dipulihkan sesuai permintaan: ikon membesar halus
+    // + one-shot bounce naik-jatuh tiap tab terpilih.
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.2f else 1f,
+        animationSpec = tween(200),
+        label = "tabIconScale"
+    )
+    val bounce = remember { Animatable(0f) }
+    LaunchedEffect(selected) {
+        if (selected) {
+            bounce.animateTo(-8f, animationSpec = tween(110))
+            bounce.animateTo(
+                0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+        }
+    }
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
         icon = {
-            // Indikator titik: dot kecil di bawah ikon menggantikan pill pink
-            // lebar — pill terasa terlalu dominan saat pindah antar tab.
+            // Dot indicator: dot kecil di bawah ikon menggantikan pill pink
+            // lebar (pill terasa terlalu dominan saat pindah antar tab).
             // Tinggi total (24+4+4) pas mengisi slot indikator M3 (32dp).
             val iconContent: @Composable () -> Unit = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -856,7 +880,13 @@ private fun RowScope.BottomTab(
                         icon,
                         contentDescription = label,
                         tint = iconColor,
-                        modifier = Modifier.size(Space.xl)
+                        modifier = Modifier
+                            .size(Space.xl)
+                            .graphicsLayer(
+                                translationY = bounce.value,
+                                scaleX = iconScale,
+                                scaleY = iconScale
+                            )
                     )
                     Spacer(Modifier.height(Space.xs))
                     Box(
@@ -2030,19 +2060,19 @@ private fun ReaderScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = Space.xs),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                    .padding(horizontal = Space.lg, vertical = Space.xs),
+                                horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // Tiga aksi seragam: ikon + label pendek.
-                                // Sebelumnya campuran ikon polos & satu tombol
-                                // berlabel — tidak konsisten dan tenggelam di
-                                // atas gambar.
+                                // Tiga aksi rapat di tengah: baris penuh
+                                // SpaceEvenly terasa "terlalu lebar" di atas
+                                // gambar.
                                 ReaderBarAction(
                                     icon = Icons.Default.List,
                                     label = stringResource(R.string.reader_menu_chapters),
                                     onClick = onOpenSeries
                                 )
+                                Spacer(Modifier.width(Space.xl))
                                 ReaderBarAction(
                                     icon = when (mode) {
                                         ReaderMode.WEBTOON -> Icons.Default.ViewAgenda
@@ -2060,6 +2090,7 @@ private fun ReaderScreen(
                                         )
                                     }
                                 )
+                                Spacer(Modifier.width(Space.xl))
                                 ReaderBarAction(
                                     icon = Icons.Default.Download,
                                     label = stringResource(R.string.reader_menu_download),
@@ -2101,7 +2132,7 @@ private fun ReaderBarAction(
         )
         Text(
             label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

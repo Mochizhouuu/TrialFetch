@@ -52,12 +52,15 @@ fun HistoryScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = Space.lg)) {
         Spacer(Modifier.height(Space.md))
         Spacer(Modifier.height(Space.sm))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (items.isEmpty()) Arrangement.Center else Arrangement.Start
+        ) {
             Text(
                 stringResource(R.string.history_count, items.size),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f)
+                modifier = if (items.isEmpty()) Modifier else Modifier.weight(1f)
             )
             if (items.isNotEmpty()) {
                 TextButton(onClick = onClear) { Text(stringResource(R.string.history_clear)) }
@@ -75,7 +78,10 @@ fun HistoryScreen(
                         stringResource(R.string.history_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = Space.xxl)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = Space.xxl),
+                        textAlign = androidx.compose.ui.text.TextAlign.Center
                     )
                 }
             }

@@ -101,7 +101,9 @@ fun DownloadsScreen(
                         Text(
                             stringResource(R.string.downloads_empty),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = androidx.compose.ui.text.TextAlign.Center
                         )
                     }
                 }
@@ -130,16 +132,21 @@ private fun androidx.compose.foundation.layout.RowScope.StateCounter(
         shadowOffset = 0.dp,
         contentPadding = PaddingValues(Space.sm)
     ) {
-        Text(
-            "$value",
-            style = MaterialTheme.typography.headlineMedium,
-            color = LocalExtraColors.current.onAccent
-        )
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalExtraColors.current.onAccent
-        )
+        Column(
+            Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                "$value",
+                style = MaterialTheme.typography.headlineMedium,
+                color = LocalExtraColors.current.onAccent
+            )
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalExtraColors.current.onAccent
+            )
+        }
     }
 }
 
