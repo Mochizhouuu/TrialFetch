@@ -51,6 +51,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.BrokenImage
@@ -73,7 +74,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
@@ -137,6 +137,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -390,7 +391,7 @@ fun AppRoot(
     }
 
     // Link situs dari browser (ACTION_VIEW ala Mihon): buka sebagai series
-    // lewat jalur tempel-URL yang sama (sudah menangani chapter → series).
+    // lewat jalur tempel-URL yang sama (sudah menangani chapter -> series).
     LaunchedEffect(viewLink) {
         val url = viewLink ?: return@LaunchedEffect
         vm.onUrlChange(url)
@@ -1806,39 +1807,53 @@ private fun ReaderScreen(
             else -> {
                 val list = pages
                 val rtl = mode == ReaderMode.RIGHT_TO_LEFT
-                // Urutan tampilan untuk pager. Chapter selalu disimpan dalam
-                // urutan logis 1..N; RTL hanya membalik urutan tampilannya.
-                val displayList = if (rtl) list.asReversed() else list
-                val hState = rememberPagerState(pageCount = { displayList.size })
+                // Halaman selalu disimpan dalam urutan logis 0..N-1. Untuk
+                // mode kanan-ke-kiri, HorizontalPager memakai reverseLayout
+                // sehingga halaman 0 tetap halaman pertama (di kanan) dan
+                // geseran mengikuti arah baca kanan-ke-kiri — bukan membalik
+                // daftar (dulu halaman pertama malah jadi gambar terakhir).
+                val hState = rememberPagerState(pageCount = { list.size })
                 val vList = rememberLazyListState()
-                // Lompat ke halaman terakhir dibaca (dari riwayat).
+                // Target lompat awal/ganti mode: bawa posisi baca yang sama
+                // ke wadah baru (pager <-> webtoon) tanpa kembali ke awal.
+                // Non-null berarti lompatan belum selesai, jadi posisi
+                // sementara tidak dilaporkan ke riwayat.
+                var jumpTarget by remember { mutableStateOf<Int?>(initialPage) }
                 LaunchedEffect(list.size, mode) {
-                    val logical = initialPage.coerceIn(0, (list.size - 1).coerceAtLeast(0))
-                    if (logical > 0) {
-                        val visual = if (rtl) displayList.lastIndex - logical else logical
-                        try {
-                            hState.scrollToPage(visual.coerceIn(0, displayList.lastIndex.coerceAtLeast(0)))
-                        } catch (_: Exception) {
+                    val target = (jumpTarget ?: initialPage)
+                        .coerceIn(0, list.lastIndex.coerceAtLeast(0))
+                    try {
+                        if (mode == ReaderMode.WEBTOON) {
+                            vList.scrollToItem(target)
+                        } else {
+                            hState.scrollToPage(target)
                         }
-                        try {
-                            vList.scrollToItem(logical)
-                        } catch (_: Exception) {
-                        }
+                    } catch (_: Exception) {
                     }
+                    jumpTarget = null
                 }
-                // Posisi yang dilaporkan ke riwayat selalu dalam urutan logis.
-                val currentPage = if (mode == ReaderMode.WEBTOON) {
+                // Posisi logis murni: indeks pager/LazyColumn sama dengan
+                // nomor halaman chapter, tanpa pemetaan balik.
+                val currentPage = (if (mode == ReaderMode.WEBTOON) {
                     vList.firstVisibleItemIndex
-                } else if (rtl) {
-                    (displayList.lastIndex - hState.currentPage).coerceIn(0, list.lastIndex.coerceAtLeast(0))
                 } else {
                     hState.currentPage
-                }
-                LaunchedEffect(currentPage, list.size) {
-                    onPageChange(currentPage, list.size)
+                }).coerceIn(0, list.lastIndex.coerceAtLeast(0))
+                // Laporkan halaman hanya setelah lompatan awal/ganti mode
+                // selesai, supaya riwayat tidak tertimpa indeks sementara.
+                LaunchedEffect(currentPage, list.size, mode, jumpTarget) {
+                    if (jumpTarget == null) {
+                        onPageChange(currentPage, list.size)
+                    }
                 }
                 val setLock: (Boolean) -> Unit = { locked ->
                     if (locked != pagerLocked) pagerLocked = locked
+                }
+                val requestMode: (ReaderMode) -> Unit = { next ->
+                    if (next != mode) {
+                        jumpTarget = currentPage
+                        onModeChange(next)
+                    }
                 }
                 if (mode == ReaderMode.WEBTOON) {
                     // Aliran kontinu tanpa sekat: tiap gambar selebar layar
@@ -1868,10 +1883,11 @@ private fun ReaderScreen(
                     HorizontalPager(
                         state = hState,
                         modifier = Modifier.fillMaxSize(),
-                        userScrollEnabled = !pagerLocked
+                        userScrollEnabled = !pagerLocked,
+                        reverseLayout = rtl
                     ) { page ->
                         ZoomablePage(
-                            item = displayList[page],
+                            item = list[page],
                             active = hState.currentPage == page,
                             onLockChange = setLock,
                             onImageTap = { menusVisible = !menusVisible }
@@ -1882,9 +1898,9 @@ private fun ReaderScreen(
                 // tinta/border — bersih di atas gambar. Sembunyi/tampil
                 // mengikuti ketukan.
                 var menuOpen by remember { mutableStateOf(false) }
-                // Latar solid (bukan translusen): bar bawah harus terpisah
-                // bersih dari gambar di baliknya, bukan "tenggelam".
-                val barBg = MaterialTheme.colorScheme.background
+                // Latar solid: bilah kontrol selalu terpisah bersih dari
+                // gambar di baliknya, bukan "tenggelam".
+                val barBg = MaterialTheme.colorScheme.surface
                 AnimatedVisibility(
                     visible = menusVisible,
                     modifier = Modifier.align(Alignment.TopCenter),
@@ -1951,7 +1967,7 @@ private fun ReaderScreen(
                                         },
                                         onClick = {
                                             menuOpen = false
-                                            onModeChange(option)
+                                            requestMode(option)
                                         }
                                     )
                                 }
@@ -1997,119 +2013,130 @@ private fun ReaderScreen(
                             }
                         }
                 }
-                // Bilah bawah ala Mihon: navigator chapter terpadu
-                // (prev + slider + next) lalu barisan ikon fungsi.
-                // Surface translusen tanpa border — bersih di atas gambar.
+                // Bilah bawah: panel kontrol solid bertepi tipis dengan
+                // sudut atas membulat. Berisi navigator chapter terpusat,
+                // slider penuh (area sentuh 48dp), lalu tiga tile aksi
+                // sama lebar (Daftar / mode baca / Unduh).
                 AnimatedVisibility(
                     visible = menusVisible,
                     modifier = Modifier.align(Alignment.BottomCenter),
                     enter = fadeIn() + slideInVertically { it },
                     exit = fadeOut() + slideOutVertically { it }
                 ) {
-                        Column(
+                    val sheetShape = RoundedCornerShape(
+                        topStart = Space.lg,
+                        topEnd = Space.lg
+                    )
+                    val extra = LocalExtraColors.current
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(sheetShape)
+                            .background(barBg)
+                            .border(1.dp, MaterialTheme.colorScheme.outline, sheetShape)
+                            .padding(vertical = Space.md)
+                    ) {
+                        Row(
                             Modifier
                                 .fillMaxWidth()
-                                .background(barBg)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .padding(horizontal = Space.lg),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = { prevChapter?.let(onNavigate) },
-                                    enabled = prevChapter != null
-                                ) {
-                                    Icon(
-                                        Icons.Default.SkipPrevious,
-                                        contentDescription = "Chapter sebelumnya",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                            ReaderStepButton(
+                                icon = Icons.Default.SkipPrevious,
+                                contentDescription = stringResource(R.string.reader_prev_chapter),
+                                enabled = prevChapter != null,
+                                onClick = { prevChapter?.let(onNavigate) }
+                            )
+                            Column(
+                                Modifier.weight(1f),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
                                 Text(
-                                    "${currentPage + 1} / ${list.size}",
+                                    stringResource(
+                                        R.string.reader_page_counter,
+                                        currentPage + 1,
+                                        list.size
+                                    ),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f).padding(horizontal = Space.sm),
                                     maxLines = 1
                                 )
-                                IconButton(
-                                    onClick = { nextChapter?.let(onNavigate) },
-                                    enabled = nextChapter != null
-                                ) {
-                                    Icon(
-                                        Icons.Default.SkipNext,
-                                        contentDescription = "Chapter berikutnya",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            ReaderStepButton(
+                                icon = Icons.Default.SkipNext,
+                                contentDescription = stringResource(R.string.reader_next_chapter),
+                                enabled = nextChapter != null,
+                                onClick = { nextChapter?.let(onNavigate) }
+                            )
+                        }
+                        Spacer(Modifier.height(Space.xs))
+                        Slider(
+                            value = currentPage.toFloat()
+                                .coerceIn(0f, (list.size - 1).coerceAtLeast(0).toFloat()),
+                            onValueChange = { v ->
+                                val logical = v.toInt().coerceIn(0, list.size - 1)
+                                readerScope.launch {
+                                    if (mode == ReaderMode.WEBTOON) {
+                                        vList.scrollToItem(logical)
+                                    } else {
+                                        hState.scrollToPage(logical)
+                                    }
+                                }
+                            },
+                            valueRange = 0f..(list.size - 1).coerceAtLeast(1).toFloat(),
+                            steps = (list.size - 2).coerceAtLeast(0),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Space.md),
+                            colors = SliderDefaults.colors(
+                                thumbColor = extra.blue,
+                                activeTrackColor = extra.blue,
+                                inactiveTrackColor = extra.outline
+                            )
+                        )
+                        Spacer(Modifier.height(Space.xs))
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Space.md),
+                            horizontalArrangement = Arrangement.spacedBy(Space.sm)
+                        ) {
+                            ReaderActionTile(
+                                icon = Icons.Default.List,
+                                label = stringResource(R.string.reader_menu_chapters),
+                                modifier = Modifier.weight(1f),
+                                onClick = onOpenSeries
+                            )
+                            ReaderActionTile(
+                                icon = when (mode) {
+                                    ReaderMode.LEFT_TO_RIGHT ->
+                                        Icons.AutoMirrored.Filled.ArrowForward
+                                    ReaderMode.RIGHT_TO_LEFT ->
+                                        Icons.AutoMirrored.Filled.ArrowBack
+                                    ReaderMode.WEBTOON -> Icons.Default.ViewAgenda
+                                },
+                                label = mode.label,
+                                modifier = Modifier.weight(1f),
+                                accent = extra.pink,
+                                onClick = {
+                                    requestMode(
+                                        when (mode) {
+                                            ReaderMode.LEFT_TO_RIGHT -> ReaderMode.RIGHT_TO_LEFT
+                                            ReaderMode.RIGHT_TO_LEFT -> ReaderMode.WEBTOON
+                                            ReaderMode.WEBTOON -> ReaderMode.LEFT_TO_RIGHT
+                                        }
                                     )
                                 }
-                            }
-                            Slider(
-                                value = currentPage.toFloat()
-                                    .coerceIn(0f, (list.size - 1).coerceAtLeast(0).toFloat()),
-                                onValueChange = { v ->
-                                    val logical = v.toInt().coerceIn(0, list.size - 1)
-                                    readerScope.launch {
-                                        if (mode == ReaderMode.WEBTOON) {
-                                            vList.scrollToItem(logical)
-                                        } else {
-                                            val visual = if (rtl) {
-                                                displayList.lastIndex - logical
-                                            } else logical
-                                            hState.scrollToPage(
-                                                visual.coerceIn(0, displayList.lastIndex.coerceAtLeast(0))
-                                            )
-                                        }
-                                    }
-                                },
-                                valueRange = 0f..(list.size - 1).coerceAtLeast(1).toFloat(),
-                                steps = (list.size - 2).coerceAtLeast(0),
-                                modifier = Modifier.fillMaxWidth().height(6.dp),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.blue,
-                                    activeTrackColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.blue,
-                                    inactiveTrackColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.outline
-                                )
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = Space.lg, vertical = Space.xs),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                // Tiga aksi rapat di tengah: baris penuh
-                                // SpaceEvenly terasa "terlalu lebar" di atas
-                                // gambar.
-                                ReaderBarAction(
-                                    icon = Icons.Default.List,
-                                    label = stringResource(R.string.reader_menu_chapters),
-                                    onClick = onOpenSeries
-                                )
-                                Spacer(Modifier.width(Space.xl))
-                                ReaderBarAction(
-                                    icon = when (mode) {
-                                        ReaderMode.WEBTOON -> Icons.Default.ViewAgenda
-                                        ReaderMode.RIGHT_TO_LEFT -> Icons.Default.ArrowUpward
-                                        ReaderMode.LEFT_TO_RIGHT -> Icons.Default.AutoStories
-                                    },
-                                    label = mode.label,
-                                    onClick = {
-                                        onModeChange(
-                                            when (mode) {
-                                                ReaderMode.LEFT_TO_RIGHT -> ReaderMode.RIGHT_TO_LEFT
-                                                ReaderMode.RIGHT_TO_LEFT -> ReaderMode.WEBTOON
-                                                ReaderMode.WEBTOON -> ReaderMode.LEFT_TO_RIGHT
-                                            }
-                                        )
-                                    }
-                                )
-                                Spacer(Modifier.width(Space.xl))
-                                ReaderBarAction(
-                                    icon = Icons.Default.Download,
-                                    label = stringResource(R.string.reader_menu_download),
-                                    onClick = onDownload
-                                )
-                            }
+                            ReaderActionTile(
+                                icon = Icons.Default.Download,
+                                label = stringResource(R.string.reader_menu_download),
+                                modifier = Modifier.weight(1f),
+                                onClick = onDownload
+                            )
                         }
+                    }
                 }
             }
         }
@@ -2117,37 +2144,86 @@ private fun ReaderScreen(
 }
 
 /**
- * Kontrol bar bawah reader: ikon + label pendek dalam satu unit.
- * Dipakai tiga kali dengan bentuk sama (Daftar / mode baca / Unduh)
- * agar bar-nya konsisten dan terbaca di atas gambar.
+ * Tombol langkah chapter (sebelumnya/berikutnya) berbentuk kotak membulat
+ * 48dp; status nonaktif tetap terbaca tanpa kehilangan area sentuh.
  */
 @Composable
-private fun ReaderBarAction(
+private fun ReaderStepButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
+    contentDescription: String,
+    enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Row(
+    val shape = RoundedCornerShape(Space.md)
+    Box(
         Modifier
-            .clip(RoundedCornerShape(Space.md))
-            .clickable(onClick = onClick)
-            .heightIn(min = Space.touch)
-            .padding(horizontal = Space.sm),
-        horizontalArrangement = Arrangement.spacedBy(Space.xs),
-        verticalAlignment = Alignment.CenterVertically
+            .size(Space.touch)
+            .clip(shape)
+            .background(
+                if (enabled) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                shape
+            )
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
         Icon(
             icon,
-            contentDescription = label,
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(Space.lg)
+            contentDescription = contentDescription,
+            tint = if (enabled) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.outlineVariant,
+            modifier = Modifier.size(Space.xl)
         )
+    }
+}
+
+/**
+ * Tile aksi bar bawah reader (ikon di atas label, sama lebar). [accent]
+ * dipakai untuk tile mode baca aktif agar menonjol sebagai status.
+ */
+@Composable
+private fun ReaderActionTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    accent: Color? = null,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(Space.md)
+    val extra = LocalExtraColors.current
+    val background = accent ?: MaterialTheme.colorScheme.surfaceVariant
+    val foreground = if (accent != null) extra.onAccent
+    else MaterialTheme.colorScheme.onSurface
+    Column(
+        modifier
+            .heightIn(min = Space.touch + Space.sm)
+            .clip(shape)
+            .background(background, shape)
+            .border(
+                1.dp,
+                if (accent != null) MaterialTheme.colorScheme.outline
+                else MaterialTheme.colorScheme.outlineVariant,
+                shape
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = Space.xs, vertical = Space.sm),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = foreground,
+            modifier = Modifier.size(Space.xl)
+        )
+        Spacer(Modifier.height(Space.xs))
         Text(
             label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            color = foreground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
         )
     }
 }

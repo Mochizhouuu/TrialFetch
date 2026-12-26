@@ -32,6 +32,9 @@
     <!-- Reader -->
     <string name="reader_menu_chapters">Daftar</string>
     <string name="reader_menu_download">Unduh</string>
+    <string name="reader_prev_chapter">Chapter sebelumnya</string>
+    <string name="reader_next_chapter">Chapter berikutnya</string>
+    <string name="reader_page_counter">%1$d / %2$d</string>
 
     <!-- Pengaturan -->
     <string name="settings_title">Pengaturan</string>
@@ -62,6 +65,7 @@
     <string name="settings_manage_on">Akses semua file aktif — unduhan dari varian lain ikut terbaca.</string>
     <string name="settings_manage_off">Akses semua file mati — unduhan dari varian lain tidak terbaca.</string>
     <string name="settings_manage_action">Izinkan di Pengaturan</string>
+    <string name="settings_status_on">Aktif</string>
     <string name="settings_section_diagnostics">Diagnostik</string>
     <string name="settings_diagnostics_hint">Bila unduhan tak terbaca padahal file ada, jalankan lalu kirim hasilnya.</string>
     <string name="settings_run">Jalankan</string>
