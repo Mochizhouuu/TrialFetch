@@ -3,15 +3,12 @@ package com.trialfetch.app.ui.theme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,8 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -147,8 +142,7 @@ fun BrutalCard(
     borderWidth: Dp = 1.dp,
     /**
      * Offset bayangan (stempel). Default 0 = tanpa bayangan (gaya lembut).
-     * Caller yang memintas eksplisit (mis. 2.dp) tetap mendapat
-     * bayangan + efek geser saat ditekan.
+     * Caller eksplisit (mis. 2.dp) mendapat bayangan offset statis.
      */
     shadowOffset: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(Space.md),
@@ -156,13 +150,9 @@ fun BrutalCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val extra = LocalExtraColors.current
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val shift = if (pressed && onClick != null && shadowOffset > 0.dp) shadowOffset else 0.dp
     val base = modifier
-        .offset(x = shift, y = shift)
         .then(
-            if (shadowOffset > 0.dp && !(pressed && onClick != null)) {
+            if (shadowOffset > 0.dp) {
                 Modifier.hardShadow(extra.shadow, shadowOffset, shape)
             } else Modifier
         )
@@ -170,10 +160,9 @@ fun BrutalCard(
         .border(borderWidth, borderColor, shape)
     Surface(
         modifier = if (onClick != null) {
-            base.clickable(
-                onClick = onClick,
-                interactionSource = interaction
-            )
+            // Default indication M3 (ripple) jadi umpan balik tekan;
+            // tidak ada lagi efek geser "stempel".
+            base.clickable(onClick = onClick)
         } else base,
         color = Color.Transparent,
         shape = shape
