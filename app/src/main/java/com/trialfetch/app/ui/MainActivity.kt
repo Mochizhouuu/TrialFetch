@@ -1497,10 +1497,12 @@ private fun SeriesWebScreen(
             }
         }
         Box(Modifier.fillMaxSize()) {
-            if (loading) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            if (!loading) androidx.compose.ui.viewinterop.AndroidView(
+            // WebView HARUS selalu dikomposisikan: flag `loading` hanya
+            // mengontrol overlay progress. (Bug lama: AndroidView dulu
+            // dibuat bersyarat `if (!loading)` — padahal loading hanya bisa
+            // jadi false lewat onPageFinished milik WebView itu sendiri,
+            // jadi webview tidak pernah dibuat dan spinner tak berujung.)
+            androidx.compose.ui.viewinterop.AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     android.webkit.WebView(context).apply {
@@ -1532,6 +1534,14 @@ private fun SeriesWebScreen(
                     }
                 }
             )
+            if (loading) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                )
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
         }
     }
 }
@@ -1872,7 +1882,9 @@ private fun ReaderScreen(
                 // tinta/border — bersih di atas gambar. Sembunyi/tampil
                 // mengikuti ketukan.
                 var menuOpen by remember { mutableStateOf(false) }
-                val barBg = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                // Latar solid (bukan translusen): bar bawah harus terpisah
+                // bersih dari gambar di baliknya, bukan "tenggelam".
+                val barBg = MaterialTheme.colorScheme.background
                 AnimatedVisibility(
                     visible = menusVisible,
                     modifier = Modifier.align(Alignment.TopCenter),

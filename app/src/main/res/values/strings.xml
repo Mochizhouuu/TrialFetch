@@ -138,6 +138,8 @@
     <string name="series_chapter_count">%1$d chapter</string>
     <string name="series_continue_reading">Lanjutkan membaca</string>
     <string name="series_continue">Lanjut</string>
+    <string name="series_continue_with">Lanjut · %1$s</string>
+    <string name="series_title_copied">Judul disalin</string>
     <string name="series_start_read">Mulai baca</string>
     <string name="series_save">Simpan</string>
     <string name="series_saved">Tersimpan</string>

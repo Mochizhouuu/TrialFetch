@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -147,14 +148,38 @@ fun SeriesDetailScreen(
                             modifier = Modifier.size(width = 96.dp, height = 136.dp)
                         )
                         Spacer(Modifier.width(Space.md))
+                        val ctx = LocalContext.current
+                        val copiedMsg = stringResource(R.string.series_title_copied)
                         Column(Modifier.weight(1f)) {
                             // Judul series di body: sebelumnya hanya ada di
                             // TopAppBar sehingga layar terasa "tanpa judul".
+                            // Tekan-dan-tahan = salin judul (fitur lama dari
+                            // header series versi sebelumnya, kini dipulihkan).
                             Text(
                                 info.title,
                                 style = MaterialTheme.typography.titleLarge,
                                 maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = Space.xs)
+                                    .pointerInput(info.title) {
+                                        detectTapGestures(
+                                            onLongPress = {
+                                                val cm = ctx.getSystemService(
+                                                    android.content.Context.CLIPBOARD_SERVICE
+                                                ) as android.content.ClipboardManager
+                                                cm.setPrimaryClip(
+                                                    android.content.ClipData.newPlainText(
+                                                        "judul komik", info.title
+                                                    )
+                                                )
+                                                android.widget.Toast
+                                                    .makeText(ctx, copiedMsg, android.widget.Toast.LENGTH_SHORT)
+                                                    .show()
+                                            }
+                                        )
+                                    }
                             )
                             Spacer(Modifier.height(Space.xs))
                             Text(
@@ -372,10 +397,14 @@ fun SeriesDetailScreen(
                     .padding(horizontal = Space.lg, vertical = Space.sm)
             ) {
                 BrutalButton(
-                    text = stringResource(
-                        if (hasProgress(lastRead, lastChapter)) R.string.series_continue
-                        else R.string.series_start_read
-                    ),
+                    // Info "lanjut dari chapter ke-N" yang dulu ada di blok
+                    // 'Lanjutkan membaca' kini ikut di label tombolnya.
+                    text = when {
+                        hasProgress(lastRead, lastChapter) -> lastChapter?.chapterNumber?.toString()
+                            ?.let { stringResource(R.string.series_continue_with, it) }
+                            ?: stringResource(R.string.series_continue)
+                        else -> stringResource(R.string.series_start_read)
+                    },
                     onClick = {
                         if (hasProgress(lastRead, lastChapter)) {
                             onContinue(continueChapter, lastRead?.page ?: 0)

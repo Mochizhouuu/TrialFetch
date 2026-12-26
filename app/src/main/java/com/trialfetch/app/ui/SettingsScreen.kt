@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,7 +56,6 @@ import com.trialfetch.app.data.NamingRule
 import com.trialfetch.app.data.OutputMode
 import com.trialfetch.app.data.ReaderMode
 import com.trialfetch.app.data.ThemeMode
-import com.trialfetch.app.ui.theme.BrutalButton
 import com.trialfetch.app.ui.theme.LocalExtraColors
 import com.trialfetch.app.ui.theme.Space
 
@@ -83,7 +85,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(Space.sm))
 
         SettingsGroup(stringResource(R.string.settings_section_display)) {
-            SettingChoice(
+            SettingChips(
                 title = stringResource(R.string.settings_theme),
                 description = stringResource(R.string.settings_theme_desc),
                 options = ThemeMode.entries.map { it.label },
@@ -92,7 +94,7 @@ fun SettingsScreen(
         }
 
         SettingsGroup(stringResource(R.string.settings_section_reader)) {
-            SettingChoice(
+            SettingChips(
                 title = stringResource(R.string.settings_reader_mode),
                 description = stringResource(R.string.settings_reader_mode_desc),
                 options = ReaderMode.entries.map { it.label },
@@ -101,7 +103,7 @@ fun SettingsScreen(
         }
 
         SettingsGroup(stringResource(R.string.settings_section_download)) {
-            SettingChoice(
+            SettingChips(
                 title = stringResource(R.string.settings_output_mode),
                 description = stringResource(R.string.settings_output_mode_desc),
                 options = listOf(
@@ -143,7 +145,7 @@ fun SettingsScreen(
                 checked = settings.dohEnabled
             ) { v -> onChange(settings.copy(dohEnabled = v)) }
             if (settings.dohEnabled) {
-                SettingChoice(
+                SettingChips(
                     title = stringResource(R.string.settings_doh_provider),
                     description = stringResource(R.string.settings_doh_provider_desc),
                     options = DohProvider.entries.map { it.label },
@@ -153,23 +155,36 @@ fun SettingsScreen(
         }
 
         SettingsGroup(stringResource(R.string.settings_section_data)) {
+            // Tombol terisi biru pastel (kode warna aksi data) — sebelumnya
+            // lewat BrutalButton non-CTA yang mengabaikan `background`,
+            // jadi tampil sebagai outline polos.
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                BrutalButton(
-                    text = stringResource(R.string.settings_backup_short),
+                Button(
                     onClick = onExportBackup,
-                    modifier = Modifier.weight(1f),
-                    background = LocalExtraColors.current.blue,
-                    // onAccent gelap di tema gelap membuat teks "hilang" di
-                    // OutlinedButton — pakai onSurface yang selalu kontras.
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-                BrutalButton(
-                    text = stringResource(R.string.settings_restore_short),
+                    modifier = Modifier.weight(1f).heightIn(min = Space.touch),
+                    shape = SettingShape,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline
+                    ),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LocalExtraColors.current.blue,
+                        contentColor = LocalExtraColors.current.onAccent
+                    )
+                ) { Text(stringResource(R.string.settings_backup_short)) }
+                Button(
                     onClick = onImportBackup,
-                    modifier = Modifier.weight(1f),
-                    background = LocalExtraColors.current.blue,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
+                    modifier = Modifier.weight(1f).heightIn(min = Space.touch),
+                    shape = SettingShape,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline
+                    ),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LocalExtraColors.current.blue,
+                        contentColor = LocalExtraColors.current.onAccent
+                    )
+                ) { Text(stringResource(R.string.settings_restore_short)) }
             }
             SettingAction(
                 title = stringResource(R.string.settings_manage_title),
@@ -250,6 +265,72 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
                 .padding(Space.md)
         ) { content() }
         Spacer(Modifier.height(Space.lg))
+    }
+}
+
+/**
+ * Pilihan singkat (2-4 opsi) sebagai baris chip inline — bahasa yang
+ * sama dengan chip sumber di beranda (aktif = pink terisi). Lebih
+ * nyaring dari pill dropdown + dialog dan cocok dengan tema aplikasi.
+ */
+@Composable
+private fun SettingChips(
+    title: String,
+    description: String,
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(vertical = Space.sm)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(Space.sm))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm)
+        ) {
+            options.forEachIndexed { index, option ->
+                SettingsChip(
+                    selected = index == selectedIndex,
+                    text = option,
+                    onClick = { onSelect(index) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsChip(selected: Boolean, text: String, onClick: () -> Unit) {
+    val extra = LocalExtraColors.current
+    val pill = RoundedCornerShape(Space.touch)
+    Row(
+        Modifier
+            .heightIn(min = Space.touch)
+            .clip(pill)
+            .background(if (selected) extra.pink else Color.Transparent, pill)
+            .border(
+                1.dp,
+                if (selected) extra.pinkDeep else MaterialTheme.colorScheme.outlineVariant,
+                pill
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = Space.md),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) extra.onAccent else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
     }
 }
 
