@@ -148,6 +148,15 @@ fun SeriesDetailScreen(
                         )
                         Spacer(Modifier.width(Space.md))
                         Column(Modifier.weight(1f)) {
+                            // Judul series di body: sebelumnya hanya ada di
+                            // TopAppBar sehingga layar terasa "tanpa judul".
+                            Text(
+                                info.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(Space.xs))
                             Text(
                                 listOfNotNull(
                                     info.source.displayName,
@@ -229,40 +238,6 @@ fun SeriesDetailScreen(
                                     )
                                 )
                             }
-                        }
-                    }
-                }
-            }
-            if (hasProgress(lastRead, lastChapter)) {
-                item {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                            .heightIn(min = Space.touch)
-                            .padding(horizontal = Space.md, vertical = Space.sm),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.series_continue_reading),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                lastRead?.chapterTitle.orEmpty(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Button(
-                            onClick = { lastChapter?.let { onContinue(it, lastRead?.page ?: 0) } },
-                            enabled = lastChapter != null,
-                            modifier = Modifier.heightIn(min = Space.touch)
-                        ) {
-                            Text(stringResource(R.string.series_continue))
                         }
                     }
                 }

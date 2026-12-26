@@ -29,6 +29,10 @@
     <string name="pages_progress">Hal %1$d dari %2$d · %3$d%%</string>
     <string name="pages_progress_short">Hal %1$d dari %2$d</string>
 
+    <!-- Reader -->
+    <string name="reader_menu_chapters">Daftar</string>
+    <string name="reader_menu_download">Unduh</string>
+
     <!-- Pengaturan -->
     <string name="settings_title">Pengaturan</string>
     <string name="settings_section_display">Tampilan</string>

@@ -96,10 +96,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -159,7 +155,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import com.trialfetch.app.data.ReaderMode
+import com.trialfetch.app.R
 import com.trialfetch.app.data.ThemeMode
 import com.trialfetch.app.data.SavedSeries
 import androidx.compose.foundation.border
@@ -838,48 +836,34 @@ private fun RowScope.BottomTab(
     label: String,
     badgeCount: Int = 0
 ) {
+    val extra = com.trialfetch.app.ui.theme.LocalExtraColors.current
     val iconColor by animateColorAsState(
-        targetValue = if (selected) com.trialfetch.app.ui.theme.LocalExtraColors.current.ink
+        targetValue = if (selected) extra.ink
         else MaterialTheme.colorScheme.onSurfaceVariant,
         animationSpec = tween(200),
         label = "tabIconColor"
     )
-    val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.2f else 1f,
-        animationSpec = tween(200),
-        label = "tabIconScale"
-    )
-    // One-shot bounce tiap kali tab dipilih: naik 8dp lalu jatuh kembali.
-    // Animasi berjalan walau tab sudah terpilih saat komposisi pertama.
-    val bounce = remember { Animatable(0f) }
-    LaunchedEffect(selected) {
-        if (selected) {
-            bounce.animateTo(-8f, animationSpec = tween(110))
-            bounce.animateTo(
-                0f,
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
-                    stiffness = Spring.StiffnessMedium
-                )
-            )
-        }
-    }
     NavigationBarItem(
         selected = selected,
         onClick = onClick,
         icon = {
+            // Indikator titik: dot kecil di bawah ikon menggantikan pill pink
+            // lebar — pill terasa terlalu dominan saat pindah antar tab.
+            // Tinggi total (24+4+4) pas mengisi slot indikator M3 (32dp).
             val iconContent: @Composable () -> Unit = {
-                // Padding memberi ruang antara ikon dan tepi pill pink.
-                Box(Modifier.padding(horizontal = 12.dp)) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         icon,
                         contentDescription = label,
                         tint = iconColor,
-                        modifier = Modifier.graphicsLayer(
-                            translationY = bounce.value,
-                            scaleX = iconScale,
-                            scaleY = iconScale
-                        )
+                        modifier = Modifier.size(Space.xl)
+                    )
+                    Spacer(Modifier.height(Space.xs))
+                    Box(
+                        Modifier
+                            .size(Space.xs)
+                            .clip(androidx.compose.foundation.shape.CircleShape)
+                            .background(if (selected) extra.pink else Color.Transparent)
                     )
                 }
             }
@@ -908,12 +892,12 @@ private fun RowScope.BottomTab(
                 )
             )
         },
-        // Tab terpilih memakai tinta web sebagai indikator dan teks krem
-        // di atasnya. Tak terpilih: ikon redup tapi tetap jelas.
+        // Tab terpilih: ikon & label berwarna tinta + dot pink kecil di
+        // bawah ikon (indikator pill M3 dimatikan). Tak terpilih: redup.
         colors = androidx.compose.material3.NavigationBarItemDefaults.colors(
-            indicatorColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.pink,
-            selectedIconColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.ink,
-            selectedTextColor = com.trialfetch.app.ui.theme.LocalExtraColors.current.ink,
+            indicatorColor = Color.Transparent,
+            selectedIconColor = extra.ink,
+            selectedTextColor = extra.ink,
             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -2044,50 +2028,84 @@ private fun ReaderScreen(
                             )
                             Spacer(Modifier.height(4.dp))
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = Space.xs),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconButton(onClick = onOpenSeries) {
-                                    Icon(
-                                        Icons.Default.List,
-                                        contentDescription = "Daftar chapter",
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                                TextButton(onClick = {
-                                    onModeChange(
-                                        when (mode) {
-                                            ReaderMode.LEFT_TO_RIGHT -> ReaderMode.RIGHT_TO_LEFT
-                                            ReaderMode.RIGHT_TO_LEFT -> ReaderMode.WEBTOON
-                                            ReaderMode.WEBTOON -> ReaderMode.LEFT_TO_RIGHT
-                                        }
-                                    )
-                                }) {
-                                    Icon(
-                                        when (mode) {
-                                            ReaderMode.WEBTOON -> Icons.Default.ViewAgenda
-                                            ReaderMode.RIGHT_TO_LEFT -> Icons.Default.ArrowUpward
-                                            ReaderMode.LEFT_TO_RIGHT -> Icons.Default.AutoStories
-                                        },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(Modifier.width(Space.xs))
-                                    Text(mode.label, style = MaterialTheme.typography.labelLarge)
-                                }
-                                IconButton(onClick = onDownload) {
-                                    Icon(
-                                        Icons.Default.Download,
-                                        contentDescription = "Unduh chapter",
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
+                                // Tiga aksi seragam: ikon + label pendek.
+                                // Sebelumnya campuran ikon polos & satu tombol
+                                // berlabel — tidak konsisten dan tenggelam di
+                                // atas gambar.
+                                ReaderBarAction(
+                                    icon = Icons.Default.List,
+                                    label = stringResource(R.string.reader_menu_chapters),
+                                    onClick = onOpenSeries
+                                )
+                                ReaderBarAction(
+                                    icon = when (mode) {
+                                        ReaderMode.WEBTOON -> Icons.Default.ViewAgenda
+                                        ReaderMode.RIGHT_TO_LEFT -> Icons.Default.ArrowUpward
+                                        ReaderMode.LEFT_TO_RIGHT -> Icons.Default.AutoStories
+                                    },
+                                    label = mode.label,
+                                    onClick = {
+                                        onModeChange(
+                                            when (mode) {
+                                                ReaderMode.LEFT_TO_RIGHT -> ReaderMode.RIGHT_TO_LEFT
+                                                ReaderMode.RIGHT_TO_LEFT -> ReaderMode.WEBTOON
+                                                ReaderMode.WEBTOON -> ReaderMode.LEFT_TO_RIGHT
+                                            }
+                                        )
+                                    }
+                                )
+                                ReaderBarAction(
+                                    icon = Icons.Default.Download,
+                                    label = stringResource(R.string.reader_menu_download),
+                                    onClick = onDownload
+                                )
                             }
                         }
                 }
             }
         }
+    }
+}
+
+/**
+ * Kontrol bar bawah reader: ikon + label pendek dalam satu unit.
+ * Dipakai tiga kali dengan bentuk sama (Daftar / mode baca / Unduh)
+ * agar bar-nya konsisten dan terbaca di atas gambar.
+ */
+@Composable
+private fun ReaderBarAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(Space.md))
+            .clickable(onClick = onClick)
+            .heightIn(min = Space.touch)
+            .padding(horizontal = Space.sm),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(Space.lg)
+        )
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

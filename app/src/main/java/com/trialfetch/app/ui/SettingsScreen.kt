@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -37,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -222,27 +221,24 @@ fun SettingsScreen(
 @Composable
 private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
     Column {
-        // Signature: garis aksen pendek di atas label grup (lihat DESIGN.md).
-        Box(
-            Modifier
-                .size(8.dp)
-                .background(LocalExtraColors.current.pink, RoundedCornerShape(4.dp))
-        )
-        Spacer(Modifier.height(Space.xs))
+        // Judul seksi: label lembut tanpa titik aksen melayang di atasnya
+        // (titik itu tidak sejajar dan terasa "tercolok").
         Text(
             title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.semantics { heading() }
         )
         Spacer(Modifier.height(Space.sm))
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = SettingShape,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(Modifier.padding(Space.md)) { content() }
-        }
+        // Kartu permukaan + tepi tipis, selaras dengan gaya lembut aplikasi.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(SettingShape)
+                .background(MaterialTheme.colorScheme.surface, SettingShape)
+                .border(1.dp, MaterialTheme.colorScheme.outline, SettingShape)
+                .padding(Space.md)
+        ) { content() }
         Spacer(Modifier.height(Space.lg))
     }
 }
@@ -278,7 +274,7 @@ private fun SettingChoice(
         Row(
             Modifier
                 .clickable { dialogOpen = true }
-                .background(MaterialTheme.colorScheme.surface, SettingShape)
+                .background(MaterialTheme.colorScheme.surfaceVariant, SettingShape)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, SettingShape)
                 .heightIn(min = Space.touch)
                 .padding(horizontal = Space.md),
