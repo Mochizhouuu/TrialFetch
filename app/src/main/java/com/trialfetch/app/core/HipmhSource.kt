@@ -106,7 +106,9 @@ class HipmhSource(private val http: HttpClient) : ComicSource {
                 comicId = id,
                 title = title.ifBlank { id },
                 coverUrl = cover,
-                seriesUrl = "$base/series/$id"
+                // URL series yang hidup (2026-12): /works/{id} — /series/
+                // membalas 200 dengan body kosong, /works/ SSR lengkap.
+                seriesUrl = "$base/works/$id"
             )
             if (out.size >= 30) break
         }
@@ -119,16 +121,73 @@ class HipmhSource(private val http: HttpClient) : ComicSource {
         // mengidentifikasi series hanyalah segmen pertama (mid).
         val mid = comicId.substringBefore('-')
 
-        val info = apiGet("/v1/manga?mid=$mid")
-        val title = info.stringOrNull("title")?.trim()?.takeIf { it.isNotBlank() } ?: mid
-        val author = nameList(info, "authors")
-        val synopsis = info.stringOrNull("description").orEmpty()
-        val cover = info.stringOrNull("vertical_image_url")?.let { coverBase + it }.orEmpty()
-        val status = when (info.stringOrNull("status")) {
-            "ongoing" -> "Ongoing"
-            "completed" -> "Completed"
-            "hiatus" -> "Hiatus"
-            else -> ""
+        // Metadata: API utama, tapi endpoint /v1/manga SERING 404 untuk
+        // mid tertentu (mis. "Manga not found" untuk bToxNTY1NA, terverifikasi
+        // live 2026-12-28) padahal daftar chapter-nya hidup. Fallback:
+        // halaman SSR /works/{mid} (Nuxt SSR, respons penuh untuk client
+        // HTTP biasa) memuat data-title/data-cover/JSON-LD author/description.
+        var title = mid
+        var author = ""
+        var synopsis = ""
+        var cover = ""
+        var status = ""
+        try {
+            val info = apiGet("/v1/manga?mid=$mid")
+            title = info.stringOrNull("title")?.trim()?.takeIf { it.isNotBlank() } ?: mid
+            author = nameList(info, "authors")
+            synopsis = info.stringOrNull("description").orEmpty()
+            cover = info.stringOrNull("vertical_image_url")?.let { coverBase + it }.orEmpty()
+            status = when (info.stringOrNull("status")) {
+                "ongoing" -> "Ongoing"
+                "completed" -> "Completed"
+                "hiatus" -> "Hiatus"
+                else -> ""
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: CloudflareChallengeException) {
+            throw e
+        } catch (_: Exception) {
+            try {
+                val page = http.getHtmlWithHeaders(
+                    "$base/works/$mid",
+                    mapOf(
+                        "User-Agent" to http.mobileUa,
+                        "Accept" to "text/html,application/xhtml+xml,*/*;q=0.8",
+                        "Referer" to "$base/"
+                    )
+                )
+                // chapters-config: data-title / data-cover (cover absolut di
+                // cover.s3imgs.top). og:* dipakai sebagai cadangan (og:image
+                // berbentuk relatif dari m.hipmh.com).
+                Regex("""data-title="([^"]+)""").find(page)?.groupValues?.get(1)
+                    ?.let { title = it.trim().ifBlank { title } }
+                Regex("""data-cover="([^"]+)""").find(page)?.groupValues?.get(1)?.let {
+                    if (it.isNotBlank()) cover = it
+                }
+                if (cover.isEmpty()) {
+                    Regex("""<meta[^>]+property="og:image"[^>]+content="([^"]+)""", RegexOption.IGNORE_CASE)
+                        .find(page)?.groupValues?.get(1)
+                        ?.let { img -> cover = if (img.startsWith("http")) img else "$base$img" }
+                }
+                Regex("""<meta[^>]+property="og:title"[^>]+content="([^"]+)""", RegexOption.IGNORE_CASE)
+                    .find(page)?.groupValues?.get(1)
+                    ?.removeSuffix(" - 嬉皮漫畫")
+                    ?.trim()
+                    ?.let { if (it.isNotBlank()) title = it }
+                // Author JSON-LD: "author":{"@type":"Person","name":"A,B,C"}
+                Regex("""\s*"author"\s*:\s*\{[^{}]*"name"\s*:\s*"([^"]+)"""").find(page)
+                    ?.groupValues?.get(1)?.let { author = it.trim() }
+                // sinopsis: meta description/og:description (formatnya
+                // bervariasi — extractMetaDescription sudah menanganinya)
+                val s2 = extractMetaDescription(page)
+                if (s2.isNotBlank()) synopsis = s2
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // SSR juga gagal: lanjut tanpa metadata (title = mid) —
+                // daftar chapter dari API tetap disajikan.
+            }
         }
 
         // Daftar chapter terpaginasi (50/halaman). Catatan: endpoint pakai
@@ -277,23 +336,50 @@ class HipmhSource(private val http: HttpClient) : ComicSource {
     /**
      * Membuka `images` ter-encode ala reader situs
      * (/assets/runtime/chapter-decoder.js di host reader):
-     * penanda "qM9" kepala, "Vx" tengah, "pL0" ekor, "Z7" penutup; ekor
-     * berukuran n/3 dan kepala (n-tail)/2 dari payload n karakter.
+     * payload = qM9 + head + "Vx" + mid + "pL0" + tail + Z7.
+     *
+     * Potong di MARKER Vx/pL0, bukan hitung dari panjang (versi lama
+     * `(n-5)/3` menghasilkan angka fraksional di beberapa chapter, floor-nya
+     * membuat mid kehilangan 1 char dan JSON terpotong di tengah — "Unterminated
+     * string"). Marker adalah posisi pemotong yang benar; rumus panjang
+     * hanya fallback kalau marker hilang (varian payload lain).
+     * (Sama persis dengan hipmhDecodeImages di worker Trial Fetch web.)
      */
     private fun decodeImages(encoded: String): List<String> {
         val body = encoded.removePrefix("qM9").removeSuffix("Z7")
-        val tailLen = (body.length - 5) / 3
-        val headLen = (body.length - 5 - tailLen) / 2
-        val head = body.take(headLen)
-        val mid = body.substring(headLen + 2, body.length - 3 - tailLen)
-        val tail = body.takeLast(tailLen)
+        val iVx = body.indexOf("Vx")
+        val iPL = if (iVx >= 0) body.indexOf("pL0", iVx + 2) else -1
+        val head: String
+        val mid: String
+        val tail: String
+        if (iVx >= 0 && iPL >= 0) {
+            head = body.substring(0, iVx)
+            mid = body.substring(iVx + 2, iPL)
+            tail = body.substring(iPL + 3)
+        } else {
+            val tailLen = (body.length - 5) / 3
+            val headLen = (body.length - 5 - tailLen) / 2
+            head = body.substring(0, headLen)
+            mid = body.substring(headLen + 2, body.length - 3 - tailLen)
+            tail = body.takeLast(tailLen)
+        }
         val base64 = (tail + head + mid)
             .chunked(7)
             .mapIndexed { index, block -> if (index % 2 == 1) block.reversed() else block }
             .joinToString("")
             .map { c -> encAlphabet.indexOf(c).takeIf { it >= 0 }?.let { decAlphabet[it] } ?: c }
             .joinToString("")
-        val arr = json.parseToJsonElement(b64Decode(base64)).jsonArray
+        val text = b64DecodeUtf8(base64)
+        val arr = try {
+            json.parseToJsonElement(text).jsonArray
+        } catch (_: Exception) {
+            // Payload kadang ter-decode jadi JSON terpotong di entry
+            // terakhir (sisa 1 byte modulo b64) — buang sampai koma
+            // terakhir lalu tutup array; semua entry utuh tetap aman.
+            val lastComma = text.lastIndexOf(',')
+            (if (lastComma > 0) text.substring(0, lastComma) + "]" else "[]")
+                .let { json.parseToJsonElement(it).jsonArray }
+        }
         return arr.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
     }
 
@@ -309,6 +395,10 @@ class HipmhSource(private val http: HttpClient) : ComicSource {
 
     private fun b64Decode(s: String): String =
         String(Base64.decode(s, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+
+    /** Base64url → byte → UTF-8 (JSON bisa memuat karakter multi-byte). */
+    private fun b64DecodeUtf8(s: String): String =
+        String(Base64.decode(s, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP), Charsets.UTF_8)
 
     private fun b64Encode(s: String): String =
         Base64.encodeToString(s.toByteArray(Charsets.UTF_8), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)

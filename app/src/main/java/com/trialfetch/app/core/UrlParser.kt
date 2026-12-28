@@ -76,10 +76,11 @@ object UrlParser {
                 }
             }
 
-            // --- Wmanhua: /comic/{id}.html, /chapter/{a}-{b}.html
+            // --- Wmanhua: /comic/{id}.html (id numerik ATAU slug, mis.
+            // "doupocangqiong"), /chapter/{contentId}-{id}.html
             host == "wmanhua.com" || host.endsWith(".wmanhua.com") -> {
-                val id = Regex("""/comic/(\d+)""").find(withScheme)?.groupValues?.get(1)
-                val ch = Regex("""/chapter/(\d+-\d+)""").find(withScheme)?.groupValues?.get(1)
+                val id = Regex("""/comic/([a-z0-9-]+)""", RegexOption.IGNORE_CASE).find(withScheme)?.groupValues?.get(1)
+                val ch = Regex("""/chapter/([a-z0-9-]+-[a-z0-9-]+)""", RegexOption.IGNORE_CASE).find(withScheme)?.groupValues?.get(1)
                 when {
                     ch != null -> Parsed.Chapter(Source.WMANHUA, "https://www.wmanhua.com/chapter/$ch.html")
                     id != null -> Parsed.Series(Source.WMANHUA, id)
@@ -157,6 +158,25 @@ object UrlParser {
                 }
             }
 
+            // --- Rumanhua2 (domain baru 2026): /{kode}/ = series,
+            // /{kode}/{chKode}.html = chapter. Kode 5–10 alfanumerik.
+            // rumanhua.org (lama) tetap dikenali untuk URL yang tersimpan.
+            host == "rumanhua2.com" || host.endsWith(".rumanhua2.com") -> {
+                val ch = Regex("""/([A-Za-z0-9]{5,10})/([A-Za-z0-9]{5,10})\.html""")
+                    .find(withScheme)
+                if (ch != null) {
+                    Parsed.Chapter(
+                        Source.RUMAN,
+                        "http://www.rumanhua2.com/${ch.groupValues[1]}/${ch.groupValues[2]}.html"
+                    )
+                } else {
+                    val code = Regex("""^https?://[^/]+/([A-Za-z0-9]{5,10})/?$""")
+                        .find(withScheme)?.groupValues?.get(1)
+                    if (code != null) Parsed.Series(Source.RUMAN, code)
+                    else Parsed.Unknown("URL Rumanhua2 tidak dikenali")
+                }
+            }
+
             // --- Rumanhua: /news/{id} = series, /show/{kode}.html = chapter.
             host == "rumanhua.org" || host.endsWith(".rumanhua.org") -> {
                 val show = Regex("""/show/([^/?#.]+)""").find(withScheme)?.groupValues?.get(1)
@@ -207,18 +227,19 @@ object UrlParser {
                 }
             }
 
-            // --- HipMH: /series/{id}-{slug}/ = series, /chapter/go?hid=... = chapter.
-            host == "hipmh.com" || host.endsWith(".hipmh.com") -> {
+            // --- HipMH: /series/{id} atau /works/{id} = series
+            // (URL hidup 2026: /works/, /series/ masih dikenali situs),
+            // /chapter/go?hid=... dan reader /chapter/{hid} = chapter.
+            host == "hipmh.com" || host.endsWith(".hipmh.com") ||
+                host == "reader.hipmh.top" -> {
                 val ch = Regex(
-                    """/chapter/[^"]*""",
+                    """/chapter/(?:go\?hid=[^&#" ]+|[a-zA-Z0-9_\-]+)""",
                     RegexOption.IGNORE_CASE
-                ).find(withScheme)?.value
+                ).find(withScheme)
                 if (ch != null) {
                     Parsed.Chapter(Source.HIPMH, withScheme.substringBefore("#"))
                 } else {
-                    val slug = Regex(
-                        """/series/([a-zA-Z0-9-]+)"""
-                    ).find(withScheme)?.groupValues?.get(1)
+                    val slug = Regex("""/(?:series|works)/([a-zA-Z0-9-]+)""").find(withScheme)?.groupValues?.get(1)
                     if (slug != null) Parsed.Series(Source.HIPMH, slug)
                     else Parsed.Unknown("URL HipMH tidak dikenali")
                 }

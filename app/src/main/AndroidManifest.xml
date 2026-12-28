@@ -75,6 +75,8 @@
                 <data android:host="www.goodtoon005.com" />
                 <data android:host="rumanhua.org" />
                 <data android:host="www.rumanhua.org" />
+                <data android:host="rumanhua2.com" />
+                <data android:host="www.rumanhua2.com" />
                 <data android:host="manhuahao.com" />
                 <data android:host="m.manhuahao.com" />
                 <data android:pathPattern="/.*" />

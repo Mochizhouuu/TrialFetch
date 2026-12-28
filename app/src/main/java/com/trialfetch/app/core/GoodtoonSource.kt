@@ -6,7 +6,7 @@ package com.trialfetch.app.core
  * Tema WordPress Madara, server-side render. Diport dari Trial Fetch web
  * (worker.js: searchGoodtoon + handler /manga/{slug}/{n}/ + series AJAX).
  *
- *  - Cari:    GET {base}/?q={q} lewat redirector goodtoon.top (selalu 301
+ *  - Cari:    GET {base}/?s={q} lewat redirector goodtoon.top (selalu 301
  *             ke domain aktif), fallback www.goodtoon018.com. Kartu hasil
  *             <a class="card">, judul dari alt cover atau div.subject.
  *  - Series:  metadata dari halaman /manga/{slug}/, daftar chapter dari
@@ -66,9 +66,13 @@ class GoodtoonSource(private val http: HttpClient) : ComicSource {
         var html: String? = null
         var lastError: Exception? = null
         for (base in bases) {
+            // Parameter pencarian WordPress Madara di situs ini adalah `?s=`
+            // (bukan `?q=` — halaman hasil `?q=` membalas 200 tapi tanpa
+            // satupun kartu; terverifikasi live 2026-12-28: /?s=拳 59 kartu
+            // vs /?q=拳 0 kartu).
             html = try {
                 http.getHtmlWithHeaders(
-                    "$base/?q=${query.urlEncode()}",
+                    "$base/?s=${query.urlEncode()}",
                     pageHeaders(base) - "Accept-Language" + ("Accept-Language" to "ko-KR,ko;q=0.9")
                 )
             } catch (e: Exception) {

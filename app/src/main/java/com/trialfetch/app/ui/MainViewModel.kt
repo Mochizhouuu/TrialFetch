@@ -383,11 +383,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val info = repo.openUrl(url)
                 _series.value = SeriesUiState(info = info)
                 onLoaded(info)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: CloudflareChallengeException) {
                 _series.value = SeriesUiState(error = "Cloudflare memblokir akses — verifikasi diperlukan")
                 requestCloudflareVerify(e.url) { openFromUrl(onLoaded) }
             } catch (e: Exception) {
                 val msg = e.message ?: "Gagal membuka URL"
+                _series.value = SeriesUiState(error = msg)
+                Toast.makeText(getApplication(), msg, Toast.LENGTH_LONG).show()
+            } catch (e: Throwable) {
+                // Error runtime (mis. kecacatan build release) tidak boleh
+                // dibiarkan lolos: tanpa ini spinner URL macet selamanya.
+                val msg = "Gagal membuka URL tak terduga: ${e.javaClass.simpleName}"
                 _series.value = SeriesUiState(error = msg)
                 Toast.makeText(getApplication(), msg, Toast.LENGTH_LONG).show()
             } finally {
@@ -426,26 +434,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (st.allSources) {
                     val outcome = repo.searchAll(st.query.trim())
                     _search.value = _search.value.copy(
-                        loading = false,
                         results = outcome.results,
                         failures = outcome.failures
                     )
                 } else {
                     val res = repo.search(st.source, st.query.trim())
-                    _search.value = _search.value.copy(loading = false, results = res)
+                    _search.value = _search.value.copy(results = res)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: CloudflareChallengeException) {
                 _search.value = _search.value.copy(
-                    loading = false,
                     error = "Cloudflare memblokir akses — verifikasi diperlukan"
                 )
                 requestCloudflareVerify(e.url) { doSearch() }
             } catch (e: Exception) {
                 val msg = e.message ?: "Pencarian gagal"
-                _search.value = _search.value.copy(loading = false, error = msg)
+                _search.value = _search.value.copy(error = msg)
                 // Notifikasi keras: error inline saja mudah terlewat,
                 // terutama untuk sumber yang search-nya sering dibatasi.
                 Toast.makeText(getApplication(), msg, Toast.LENGTH_LONG).show()
+            } catch (e: Throwable) {
+                // Error (bukan Exception, mis. kecacatan runtime build
+                // release): tanpa cabang ini `_search.loading` tetap true
+                // selamanya dan SEMUA pencarian berikutnya terblokir oleh
+                // cek `st.loading` di atas.
+                val msg = "Pencarian gagal tak terduga: ${e.javaClass.simpleName}"
+                _search.value = _search.value.copy(error = msg)
+                Toast.makeText(getApplication(), msg, Toast.LENGTH_LONG).show()
+            } finally {
+                // Jaminan loading tak macet di cabang mana pun (termasuk
+                // Throwable). Dipakai di akhir, bukan di tiap cabang,
+                // supaya state hanya ditulis sekali per pencarian.
+                _search.value = _search.value.copy(loading = false)
             }
         }
     }
@@ -461,11 +482,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 if (ch != null) {
                     openReader(info, ch, entry.page)
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: CloudflareChallengeException) {
                 _series.value = SeriesUiState(error = "Cloudflare memblokir akses — verifikasi diperlukan")
                 requestCloudflareVerify(e.url) { openHistory(entry) }
             } catch (e: Exception) {
                 _series.value = SeriesUiState(error = e.message ?: "Gagal memuat series")
+            } catch (e: Throwable) {
+                // Error runtime: loading tidak boleh macet di spinner.
+                _series.value = SeriesUiState(error = "Gagal memuat series tak terduga: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -477,11 +503,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val info = repo.series(item.source, item.comicId)
                 _series.value = SeriesUiState(info = info)
                 refreshDownloaded(info)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: CloudflareChallengeException) {
                 _series.value = SeriesUiState(error = "Cloudflare memblokir akses — verifikasi diperlukan")
                 requestCloudflareVerify(e.url) { openSaved(item) }
             } catch (e: Exception) {
                 _series.value = SeriesUiState(error = e.message ?: "Gagal memuat series")
+            } catch (e: Throwable) {
+                _series.value = SeriesUiState(error = "Gagal memuat series tak terduga: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -501,10 +531,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val info = repo.series(source, comicId)
                 _series.value = SeriesUiState(info = info)
                 refreshDownloaded(info)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: CloudflareChallengeException) {
                 requestCloudflareVerify(e.url) { refreshSeriesById(source, comicId) }
             } catch (e: Exception) {
                 // Sengaja biarkan SeriesUiState apa adanya: info lama tetap ada.
+            } catch (e: Throwable) {
+                // Sama: Error runtime tidak boleh menjatuhkan data lama.
             }
         }
     }
@@ -517,11 +551,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val info = repo.series(source, comicId)
                 _series.value = SeriesUiState(info = info)
                 refreshDownloaded(info)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: CloudflareChallengeException) {
                 _series.value = SeriesUiState(error = "Cloudflare memblokir akses — verifikasi diperlukan")
                 requestCloudflareVerify(e.url) { openSeriesById(source, comicId) }
             } catch (e: Exception) {
                 _series.value = SeriesUiState(error = e.message ?: "Gagal memuat series")
+            } catch (e: Throwable) {
+                _series.value = SeriesUiState(error = "Gagal memuat series tak terduga: ${e.javaClass.simpleName}")
             }
         }
     }

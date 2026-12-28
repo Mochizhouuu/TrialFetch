@@ -400,6 +400,22 @@ class ComicRepository(
     private val TRANSIENT_HTTP = setOf(408, 429, 500, 502, 503, 504)
 
     /**
+     * Cegah `Error` (bukan [Exception]) lolos dari satu sumber — misalnya
+     * `NoClassDefFoundError` akibat kecacatan minifikasi build release —
+     * yang kalau dibiarkan akan membatalkan seluruh scope pencarian dan
+     * membuat UI macet selamanya. Error dibungkus [SourceException]
+     * supaya dipperlakukan persis seperti kegagalan sumber lain;
+     * [Exception] (termasuk CancellationException) diteruskan apa adanya.
+     */
+    private suspend fun <T> guarded(src: ComicSource, block: suspend () -> T): T =
+        try {
+            block()
+        } catch (t: Throwable) {
+            if (t is Exception) throw t
+            throw SourceException("Gagal di ${src.source.displayName}: ${t.javaClass.simpleName}", t)
+        }
+
+    /**
      * Cek (sepanjang rantai cause) apakah error bersifat transient: kode
      * HTTP 408/429/5xx, atau timeout socket/koneksi. Parameter [e] dibuat
      * [Throwable] karena sumber membungkus error aslinya di
@@ -421,13 +437,13 @@ class ComicRepository(
         val src = sources[source]
             ?: throw SourceException("Sumber ${source.displayName} belum didukung")
         return try {
-            src.search(query)
+            guarded(src) { src.search(query) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             if (isTransientSearchError(e)) {
                 kotlinx.coroutines.delay(3_000)
-                src.search(query)
+                guarded(src) { src.search(query) }
             } else {
                 throw unwrapCloudflare(e)
             }
@@ -455,7 +471,7 @@ class ComicRepository(
                 async(Dispatchers.IO) {
                     try {
                         kotlinx.coroutines.delay(kotlin.random.Random.nextLong(0, 250))
-                        src.search(query)
+                        guarded(src) { src.search(query) }
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -483,9 +499,10 @@ class ComicRepository(
         SearchOutcome(results = results, failures = failures)
     }
     suspend fun series(source: Source, comicId: String): SeriesInfo {
-        try {
-            return sources[source]?.series(comicId)
-                ?: throw SourceException("Sumber ${source.displayName} belum didukung")
+        val src = sources[source]
+            ?: throw SourceException("Sumber ${source.displayName} belum didukung")
+        return try {
+            guarded(src) { src.series(comicId) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: CloudflareChallengeException) {
@@ -506,17 +523,22 @@ class ComicRepository(
         Source.KOUDAIMH -> "https://m.koudaimh.com/manhua/$comicId"
         Source.JJABTOON -> "https://jjabtoon001.com/webtoons/$comicId"
         Source.JJAPTOON -> "https://www.jjaptoon008.com/comics/$comicId"
-        Source.GOODTOON -> "https://www.goodtoon005.com/manga/$comicId/"
-        Source.RUMAN -> "https://www.rumanhua.org/news/$comicId"
+        // Redirector: domain goodtoon berganti-ganti (005 → 018 dst),
+        // goodtoon.top selalu 301 ke domain web aktif.
+        Source.GOODTOON -> "https://goodtoon.top/manga/$comicId/"
+        // rumanhua.org sudah mati (530) — domain aktif rumanhua2 (HTTP,
+        // izin cleartext khusus di network_security_config.xml).
+        Source.RUMAN -> "http://www.rumanhua2.com/$comicId/"
         Source.MANHUAHAO -> "https://m.manhuahao.com/$comicId"
         Source.MANGAGO -> "https://www.mgeko.cc/manga/$comicId/"
         Source.HIPMH -> "https://m.hipmh.com/works/$comicId/"
     }
 
     suspend fun chapter(source: Source, url: String): ChapterPage {
-        try {
-            return sources[source]?.chapter(url)
-                ?: throw SourceException("Sumber ${source.displayName} belum didukung")
+        val src = sources[source]
+            ?: throw SourceException("Sumber ${source.displayName} belum didukung")
+        return try {
+            guarded(src) { src.chapter(url) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: CloudflareChallengeException) {
