@@ -177,7 +177,7 @@ class RumanhuaSource(private val http: HttpClient) : ComicSource {
             ?: throw SourceException("Rumanhua2: payload __c0rst96 tidak ditemukan.")
         val key = String(Base64.decode(rumKeyB64[dataId], Base64.DEFAULT), Charsets.UTF_8)
         val s1 = b64DecodeRum(payload)
-        val xored = ByteArray(s1.size) { s1[it].toInt() xor key[it % key.length].code }
+        val xored = ByteArray(s1.size) { (s1[it].toInt() xor key[it % key.length].code).toByte() }
         // char 0..255 (setara String.fromCharCode di JS), lalu base64 lagi.
         val xoredStr = String(xored, Charsets.ISO_8859_1)
         val urlsJson = b64DecodeRum(xoredStr).toString(Charsets.UTF_8)
