@@ -2054,7 +2054,7 @@ private fun ReaderScreen(
                             .clip(sheetShape)
                             .background(barBg)
                             .border(1.dp, MaterialTheme.colorScheme.outline, sheetShape)
-                            .padding(vertical = Space.md)
+                            .padding(vertical = Space.sm)
                     ) {
                         Row(
                             Modifier
@@ -2202,7 +2202,7 @@ private fun ReaderActionTile(
     else MaterialTheme.colorScheme.onSurface
     Column(
         modifier
-            .heightIn(min = Space.touch + Space.sm)
+            .heightIn(min = Space.touch)
             .clip(shape)
             .background(background, shape)
             .border(
@@ -2212,7 +2212,7 @@ private fun ReaderActionTile(
                 shape
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = Space.xs, vertical = Space.sm),
+            .padding(horizontal = Space.xs, vertical = Space.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

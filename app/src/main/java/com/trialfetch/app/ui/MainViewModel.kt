@@ -432,11 +432,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 if (st.allSources) {
-                    val outcome = repo.searchAll(st.query.trim())
-                    _search.value = _search.value.copy(
-                        results = outcome.results,
-                        failures = outcome.failures
-                    )
+                    // Streaming per sumber: hasil & failur muncul begitu
+                    // sumber cepat selesai, bukan menunggu grup terakhir
+                    // (yang bisa lama karena ada sumber lambat/terblokir).
+                    repo.searchAll(st.query.trim()) { partial ->
+                        _search.value = _search.value.copy(
+                            results = partial.results,
+                            failures = partial.failures
+                        )
+                    }
                 } else {
                     val res = repo.search(st.source, st.query.trim())
                     _search.value = _search.value.copy(results = res)

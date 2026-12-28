@@ -416,14 +416,16 @@ class ComicRepository(
         }
 
     /**
-     * Cek (sepanjang rantai cause) apakah error bersifat transient: kode
-     * HTTP 408/429/5xx, atau timeout socket/koneksi. Parameter [e] dibuat
-     * [Throwable] karena sumber membungkus error aslinya di
+     * Cek (sepanjang rantai cause) apakah error bersifat transient: HANYA
+     * kode HTTP 408/429/5xx. Timeout socket/koneksi SENGJA tidak di-retry:
+     * sumber yang nyangkut/terblokir tak boleh menahan pencarian 2x 60 detik
+     * tanpa sinyal — lebih baik gagal cepat dengan pesan jelas (fail fast)
+     * daripada pengguna menunggu "tidak muncul apa-apa" lama. Parameter [e]
+     * dibuat [Throwable] karena sumber membungkus error aslinya di
      * SourceException.cause.
      */
     private fun isTransientSearchError(e: Throwable): Boolean =
         e is HttpException && e.code in TRANSIENT_HTTP ||
-            e is java.net.SocketTimeoutException ||
             (e.cause != null && isTransientSearchError(e.cause!!))
 
     /**
@@ -457,21 +459,48 @@ class ComicRepository(
      * tidak membalas dan alasannya (sebelumnya hanya dilog, sehingga
      * pengguna melihat "beberapa source tidak bisa" tanpa penjelasan).
      */
-    suspend fun searchAll(query: String): SearchOutcome = coroutineScope {
-        // Maks 4 per grup, dan tiap request diberi delay acak kecil:
-        // menembak 9 URL serentak bisa memicu rate-limit sumber.
-        val flat = mutableListOf<List<SearchResult>>()
+    /**
+     * Cari di semua sumber secara paralel (maks 4 per grup, delay acak kecil
+     * agar tidak menembak semua sumber sekaligus). Kegagalan satu sumber
+     * tidak menggagalkan yang lain.
+     *
+     * [onProgress] dipanggil TIAP kali satu sumber selesai (sukses maupun
+     * gagal) dengan hasil yang terkumpul sejauh ini — jadi UI tidak kosong
+     * menunggu grup terakhir (yang bisa lama karena ada sumber lambat).
+     * Sumber cepat langsung menampilkan hasilnya; sumber lambat/terblokir
+     * tercatat di [failures] tanpa menahan yang sudah ada.
+     * Dipanggil dari thread IO, tapi pemutakhir StateFlow aman dari thread
+     * mana pun.
+     */
+    suspend fun searchAll(
+        query: String,
+        onProgress: (SearchOutcome) -> Unit = {}
+    ): SearchOutcome = coroutineScope {
+        // Akumulator thread-safe: tiap sumber selesai dari thread IO sendiri
+        // dan memanggil [onProgress] di situ.
+        val all = java.util.concurrent.CopyOnWriteArrayList<SearchResult>()
         val failures = java.util.concurrent.CopyOnWriteArrayList<SearchFailure>()
         // Sumber yang kena challenge dicatat: kalau SEMUA gagal karena
-        // Cloudflare, lempar challenge-nya supaya layar verifikasi muncul
-        // (sebelumnya error-nya tenggelam jadi list kosong).
+        // Cloudflare, lempar challenge-nya supaya layar verifikasi muncul.
         val blocked = java.util.concurrent.atomic.AtomicReference<CloudflareChallengeException>()
+
+        fun emit() {
+            onProgress(
+                SearchOutcome(
+                    results = all.distinctBy { "${it.source.id}::${it.comicId}" },
+                    failures = failures.toList()
+                )
+            )
+        }
+
         for (group in sources.values.chunked(4)) {
-            val batch = group.map { src ->
+            group.map { src ->
                 async(Dispatchers.IO) {
                     try {
                         kotlinx.coroutines.delay(kotlin.random.Random.nextLong(0, 250))
-                        guarded(src) { src.search(query) }
+                        all.addAll(guarded(src) { src.search(query) })
+                        emit()
+                        emptyList<SearchResult>()
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -485,13 +514,14 @@ class ComicRepository(
                             Log.w("ComicRepository", "pencarian ${src.source.displayName} gagal: ${e.message}")
                             failures += SearchFailure(src.source, e.message ?: "Gagal mencari")
                         }
+                        emit()
                         emptyList()
                     }
                 }
-            }.awaitAll().flatten()
-            flat.add(batch)
+            }.awaitAll()
         }
-        val results = flat.flatten().distinctBy { "${it.source.id}::${it.comicId}" }
+
+        val results = all.distinctBy { "${it.source.id}::${it.comicId}" }
         if (results.isEmpty() && failures.isEmpty()) {
             blocked.get()?.let { throw it }
             throw SourceException("Tidak ada hasil untuk \"$query\" di semua sumber")
