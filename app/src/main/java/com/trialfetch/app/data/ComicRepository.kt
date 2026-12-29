@@ -498,7 +498,21 @@ class ComicRepository(
                 async(Dispatchers.IO) {
                     try {
                         kotlinx.coroutines.delay(kotlin.random.Random.nextLong(0, 250))
-                        all.addAll(guarded(src) { src.search(query) })
+                        // Batasi tiap sumber: sumber yang nyangkut tak boleh
+                        // menahan streaming. Setelah 45 d ia dicatat gagal
+                        // (timeout); hasil sumber lain tetap mengalir.
+                        val res = kotlinx.coroutines.withTimeoutOrNull(45_000L) {
+                            guarded(src) { src.search(query) }
+                        }
+                        if (res != null) {
+                            all.addAll(res)
+                        } else {
+                            Log.w("ComicRepository", "pencarian ${src.source.displayName} timeout")
+                            failures += SearchFailure(
+                                src.source,
+                                "Sumber ${src.source.displayName} tidak membalas (timeout)"
+                            )
+                        }
                         emit()
                         emptyList<SearchResult>()
                     } catch (e: kotlinx.coroutines.CancellationException) {

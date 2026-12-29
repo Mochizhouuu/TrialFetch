@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -190,10 +191,17 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(Space.sm))
         Box(Modifier.fillMaxWidth()) {
+            val chipScroll = rememberScrollState()
+            // Hint "ada sumber di kanan" hanya selama baris memang masih
+            // bisa digeser — di ujung kanan kotak ini disembunyikan agar
+            // tidak menutupi chip terakhir (yang sedang dipilih).
+            val showRightHint = remember(chipScroll) {
+                derivedStateOf { chipScroll.value < chipScroll.maxValue }
+            }.value
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .horizontalScroll(chipScroll),
                 horizontalArrangement = Arrangement.spacedBy(Space.sm)
             ) {
                 SourceChip(stringResource(R.string.all_sources), allSelected, onAllSources)
@@ -201,14 +209,16 @@ fun HomeScreen(
                     SourceChip(s.displayName, !allSelected && source == s, { onSourceChange(s) })
                 }
             }
-            // Petunjuk bahwa baris bisa digeser (24dp, bukan dekorasi).
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(24.dp)
-                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
-            )
+            if (showRightHint) {
+                // Petunjuk bahwa baris bisa digeser (24dp, bukan dekorasi).
+                Box(
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(24.dp)
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
+                )
+            }
         }
         if (query.isNotBlank() || results.isNotEmpty() || error != null) {
             TextButton(onClick = onReset) {
@@ -232,6 +242,23 @@ fun HomeScreen(
             SearchFailures(failures)
         }
         Spacer(Modifier.height(Space.sm))
+
+        // Status pencarian: selagi berjalan, area hasil tidak boleh terasa
+        // kosong/macet — tampilkan apa yang sedang terjadi. Hasil & alasan
+        // gagal (streaming) muncul di bawah baris ini saat sumber membalas.
+        val searchStatus = when {
+            searching && allSelected -> "Mencari di semua sumber…"
+            searching && !allSelected -> "Mencari di ${source.displayName}…"
+            else -> null
+        }
+        searchStatus?.let { status ->
+            Text(
+                status,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(Space.xs))
+        }
 
         if (results.isNotEmpty()) {
             Text(
