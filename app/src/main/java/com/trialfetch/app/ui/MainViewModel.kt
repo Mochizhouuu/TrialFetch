@@ -154,11 +154,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun runDiagnostics() {
         viewModelScope.launch {
             _diagResult.value = "Menjalankan…"
-            _diagResult.value = try {
+            val netw = try {
+                repo.diagnoseNetwork()
+            } catch (e: Exception) {
+                "Diagnostik koneksi gagal: ${e.message}"
+            }
+            val storage = try {
                 repo.diagnoseStorage()
             } catch (e: Exception) {
                 "gagal: ${e.message}"
             }
+            _diagResult.value = "$netw\n\n$storage"
         }
     }
 

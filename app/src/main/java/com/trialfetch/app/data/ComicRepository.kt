@@ -271,6 +271,47 @@ class ComicRepository(
     fun canWriteStorage(): Boolean = storage.canWrite()
 
     /**
+     * Diagnostik koneksi NATIVE: menembak endpoint yang dipakai fitur Cari
+     * lewat OkHttp milik app (bukan WebView/browser sistem). Ini pembeda
+     * kunci: kalau semua baris "GAGAL/OK" sama dengan yang kamu lihat di
+     * browser, masalahnya bukan di jaringan melainkan parsing/penampilan;
+     * kalau di sini GAGAL padahal browser bisa, masalah di jalur OkHttp
+     * (DNS/egress/TLS).
+     * Jalankan lewat tombol Diagnostik saat pencarian tak menghasilkan apa-apa.
+     */
+    suspend fun diagnoseNetwork(): String = withContext(Dispatchers.IO) {
+        val out = StringBuilder()
+        out.appendLine("KONEKSI NATIVE (OkHttp app, bukan browser)")
+        // Endpoint yang sama persis dengan yang dipanggil fitur Cari.
+        val probes = listOf(
+            "HipMH" to "https://hipapi1.s3file.top/v1/search?q=1&page=1&page_size=1",
+            "Manhuahao" to "https://m.manhuahao.com/",
+            "Baozimh" to "https://www.twmanga.com/",
+            "Wmanhua" to "https://www.wmanhua.com/",
+            "Koudaimh" to "https://m.koudaimh.com/"
+        )
+        coroutineScope {
+            probes.map { (name, url) ->
+                async(Dispatchers.IO) {
+                    val t0 = System.currentTimeMillis()
+                    val r = try {
+                        val body = kotlinx.coroutines.withTimeoutOrNull(20_000L) {
+                            http.getHtml(url)
+                        }
+                        if (body != null) "OK ${body.length}B" else "TIMEOUT 20s"
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        "GAGAL ${e.javaClass.simpleName}: ${e.message}"
+                    }
+                    "$name: $r (${System.currentTimeMillis() - t0}ms) <$url>"
+                }
+            }.awaitAll().forEach { out.appendLine(it) }
+        }
+        out.toString()
+    }
+
+    /**
      * Diagnostik satu ketuk untuk kasus "file ada di file manager tapi
      * aplikasi tidak bisa baca". Membandingkan apa yang terlihat lewat
      * File API vs MediaStore di pohon Download/TrialFetch.
