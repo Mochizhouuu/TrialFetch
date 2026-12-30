@@ -1,7 +1,6 @@
 package com.trialfetch.app.ui
 
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -190,37 +187,24 @@ fun HomeScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(Space.sm))
-        Box(Modifier.fillMaxWidth()) {
-            val chipScroll = rememberScrollState()
-            // Hint "ada sumber di kanan" hanya selama baris memang masih
-            // bisa digeser — di ujung kanan kotak ini disembunyikan agar
-            // tidak menutupi chip terakhir (yang sedang dipilih).
-            val showRightHint = remember(chipScroll) {
-                derivedStateOf { chipScroll.value < chipScroll.maxValue }
-            }.value
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(chipScroll)
-                    .padding(end = Space.xl),
-                horizontalArrangement = Arrangement.spacedBy(Space.sm)
-            ) {
-                SourceChip(stringResource(R.string.all_sources), allSelected, onAllSources)
-                sources.forEach { s ->
-                    SourceChip(s.displayName, !allSelected && source == s, { onSourceChange(s) })
-                }
-            }
-            if (showRightHint) {
-                // Petunjuk bahwa baris bisa digeser; lebarnya = Space.xl,
-                // sama dengan padding ujung baris di atas, jadi kotak ini
-                // jatuh ke ruang kosong, bukan menutupi chip terakhir.
-                Box(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .width(Space.xl)
-                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
-                )
+        // Baris chip berdiri sendiri; penggulirannya tidak boleh memengaruhi
+        // layout di bawahnya. Dulu ada kotak hint fillMaxHeight() di dalam
+        // Box yang dikontrol derivedStateOf posisi scroll: selama hint
+        // tampil, Box mengembang ke seluruh sisa tinggi kolom dan menindih
+        // area hasil — penyebab "hasil baru muncul setelah chip digeser
+        // sampai mentok". Tanpa strip hint, chip terpotong di tepi kanan
+        // adalah perilaku normal baris yang bisa digulir.
+        val chipScroll = rememberScrollState()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(chipScroll)
+                .padding(end = Space.xl),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm)
+        ) {
+            SourceChip(stringResource(R.string.all_sources), allSelected, onAllSources)
+            sources.forEach { s ->
+                SourceChip(s.displayName, !allSelected && source == s, { onSourceChange(s) })
             }
         }
         if (query.isNotBlank() || results.isNotEmpty() || error != null) {
