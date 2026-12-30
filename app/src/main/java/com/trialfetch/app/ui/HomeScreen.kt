@@ -263,17 +263,26 @@ fun HomeScreen(
             Spacer(Modifier.height(Space.xs))
         }
 
-        if (results.isNotEmpty()) {
-            Text(
-                stringResource(R.string.result_count, results.size),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = Space.md)) {
+        // SATU LazyColumn persisten, bukan dua yang saling tukar. Dulu ada
+        // `if (results.isNotEmpty()) { LazyColumn(A) } else { LazyColumn(B) }` —
+        // saat hasil mengalir (kosong→penuh), Compose membuang satu dan membuat
+        // LazyColumn baru, yang kadang tak ter-measure dengan benar sehingga
+        // area hasil "hilang" sampai ada reflow lain (mis. swipe baris sumber).
+        // Solusi: satu LazyColumn yang selalu ada; yang berubah hanya ITEM-nya.
+        LazyColumn(
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(vertical = Space.md)
+        ) {
+            if (results.isNotEmpty()) {
+                item {
+                    Text(
+                        stringResource(R.string.result_count, results.size),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                }
                 items(results, key = { it.source.id + it.comicId }) { r -> ResultRow(r) { onPick(r) } }
-            }
-        } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = Space.md)) {
+            } else {
                 if (recent.isEmpty() && doneDownloads.isEmpty()) {
                     item {
                         Text(
