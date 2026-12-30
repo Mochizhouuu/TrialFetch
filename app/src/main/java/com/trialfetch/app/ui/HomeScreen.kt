@@ -269,40 +269,45 @@ fun HomeScreen(
         // LazyColumn baru, yang kadang tak ter-measure dengan benar sehingga
         // area hasil "hilang" sampai ada reflow lain (mis. swipe baris sumber).
         // Solusi: satu LazyColumn yang selalu ada; yang berubah hanya ITEM-nya.
-        LazyColumn(
-            Modifier.weight(1f),
-            contentPadding = PaddingValues(vertical = Space.md)
-        ) {
-            if (results.isNotEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.result_count, results.size),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() }
-                    )
-                }
-                items(results, key = { it.source.id + it.comicId }) { r -> ResultRow(r) { onPick(r) } }
-            } else {
-                if (recent.isEmpty() && doneDownloads.isEmpty()) {
+        // Satu LazyColumn persisten + wrapper Box(weight) agar tinggi area
+        // hasil stabil sejak layout pertama (tak perlu reflow/swipe untuk
+        // tampil). Yang berubah hanya ITEM di dalam LazyColumn.
+        Box(Modifier.weight(1f)) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = Space.md)
+            ) {
+                if (results.isNotEmpty()) {
                     item {
                         Text(
-                            stringResource(R.string.empty_home),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = Space.xl)
+                            stringResource(R.string.result_count, results.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.semantics { heading() }
                         )
                     }
-                }
-                if (recent.isNotEmpty()) {
-                    item { SectionLabel(stringResource(R.string.section_continue)) }
-                    item { ContinueCard(recent.first()) { onOpenHistory(recent.first()) } }
-                    items(recent.drop(1), key = { it.key() }) { h ->
-                        HistoryRow(h) { onOpenHistory(h) }
+                    items(results, key = { it.source.id + it.comicId }) { r -> ResultRow(r) { onPick(r) } }
+                } else {
+                    if (recent.isEmpty() && doneDownloads.isEmpty()) {
+                        item {
+                            Text(
+                                stringResource(R.string.empty_home),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = Space.xl)
+                            )
+                        }
                     }
-                }
-                if (doneDownloads.isNotEmpty()) {
-                    item { SectionLabel(stringResource(R.string.section_downloads)) }
-                    items(doneDownloads, key = { it.id }) { d -> DownloadRow(d, onOpenDownloads) }
+                    if (recent.isNotEmpty()) {
+                        item { SectionLabel(stringResource(R.string.section_continue)) }
+                        item { ContinueCard(recent.first()) { onOpenHistory(recent.first()) } }
+                        items(recent.drop(1), key = { it.key() }) { h ->
+                            HistoryRow(h) { onOpenHistory(h) }
+                        }
+                    }
+                    if (doneDownloads.isNotEmpty()) {
+                        item { SectionLabel(stringResource(R.string.section_downloads)) }
+                        items(doneDownloads, key = { it.id }) { d -> DownloadRow(d, onOpenDownloads) }
+                    }
                 }
             }
         }
