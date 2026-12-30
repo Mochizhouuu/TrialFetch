@@ -201,7 +201,8 @@ fun HomeScreen(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(chipScroll),
+                    .horizontalScroll(chipScroll)
+                    .padding(end = Space.xl),
                 horizontalArrangement = Arrangement.spacedBy(Space.sm)
             ) {
                 SourceChip(stringResource(R.string.all_sources), allSelected, onAllSources)
@@ -210,12 +211,14 @@ fun HomeScreen(
                 }
             }
             if (showRightHint) {
-                // Petunjuk bahwa baris bisa digeser (24dp, bukan dekorasi).
+                // Petunjuk bahwa baris bisa digeser; lebarnya = Space.xl,
+                // sama dengan padding ujung baris di atas, jadi kotak ini
+                // jatuh ke ruang kosong, bukan menutupi chip terakhir.
                 Box(
                     Modifier
                         .align(Alignment.CenterEnd)
                         .fillMaxHeight()
-                        .width(24.dp)
+                        .width(Space.xl)
                         .background(MaterialTheme.colorScheme.background.copy(alpha = 0.92f))
                 )
             }
