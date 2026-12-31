@@ -394,8 +394,17 @@ fun SeriesDetailScreen(
             }
         }
         // Satu CTA merah yang selalu terlihat (sticky) di bawah daftar.
+        // "Mulai baca" harus membuka chapter PALING AWAL. Sebagian sumber
+        // masih mengirim daftar menurun (terbaru dulu), jadi jangan pakai
+        // firstOrNull(); pilih chapterNumber terkecil dan untuk sumber yang
+        // chapterNumber-nya null (urutan menaik) ambil elemen pertama.
+        val startChapter = remember(info.chapters) {
+            info.chapters.withIndex().minWithOrNull(
+                compareBy({ it.value.chapterNumber ?: Int.MAX_VALUE }, { it.index })
+            )?.value
+        }
         val continueChapter = if (hasProgress(lastRead, lastChapter)) lastChapter
-        else info.chapters.firstOrNull()
+        else startChapter
         if (continueChapter != null) {
             Box(
                 Modifier

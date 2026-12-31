@@ -163,7 +163,7 @@ class ManwangSource(private val http: HttpClient) : ComicSource {
             author = cleanText(author),
             coverUrl = cover,
             synopsis = extractMetaDescription(html),
-            latestChapterTitle = cleanText(latest),
+            latestChapterTitle = cleanText(latest).ifBlank { chapters.firstOrNull()?.title.orEmpty() },
             chapters = chapters
         )
     }

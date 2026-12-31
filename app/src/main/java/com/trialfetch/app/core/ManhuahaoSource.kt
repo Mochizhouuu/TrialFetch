@@ -124,7 +124,11 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
                 chapters[chId] = Chapter(
                     chapterId = chId,
                     title = title,
-                    chapterNumber = chId.toIntOrNull(),
+                    // ID numerik bukan nomor chapter (live: id 702 =
+                    // "第700话", id 1012 = "第451回"). Urutan ID menaik
+                    // adalah kronologi yang benar, jadi chapterNumber null
+                    // dan daftar dikirim menaik.
+                    chapterNumber = null,
                     url = "$base/$comicId/$chId.html"
                 )
             }
@@ -133,7 +137,7 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
         if (chapters.isEmpty()) {
             throw SourceException("Daftar chapter kosong — struktur berubah?")
         }
-        val sorted = chapters.values.sortedBy { it.chapterNumber ?: Int.MAX_VALUE }
+        val sorted = chapters.values.sortedBy { it.chapterId.toLongOrNull() ?: Long.MAX_VALUE }
 
         val title = Regex("""<h1[^>]*>\s*([\s\S]*?)\s*</h1>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.let(::cleanText)
@@ -145,8 +149,6 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
         val author = Regex("""作者[:：]\s*([^<\n]+)""").find(html)
             ?.groupValues?.get(1)?.let(::cleanText).orEmpty()
         val status = Regex("""状态[:：]\s*([^<\n]+)""").find(html)
-            ?.groupValues?.get(1)?.let(::cleanText).orEmpty()
-        val latest = Regex("""最新[:：]\s*<a[^>]*>([^<]+)</a>""").find(html)
             ?.groupValues?.get(1)?.let(::cleanText).orEmpty()
         // Cover dinamai persis {slug}.webp; fallback img cover pertama.
         val cover = Regex(
@@ -168,7 +170,9 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
             author = author,
             coverUrl = cover,
             status = status,
-            latestChapterTitle = latest.ifBlank { sorted.lastOrNull()?.title.orEmpty() },
+            // Blok "最新" situs bisa basi (live: "第451回 活死人" padahal
+            // chapter terbaru id 1040 = "第479回 天域冰原").
+            latestChapterTitle = sorted.lastOrNull()?.title.orEmpty(),
             chapters = sorted
         )
     }

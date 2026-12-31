@@ -42,8 +42,7 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
         """<a href="(/manhua/([^"/]+))" title="([^"]+)" class="block(?: [^"]*)?""",
         RegexOption.IGNORE_CASE
     )
-    // `更新至:` juga dipakai kartu rekomendasi; `最新话:` milik series.
-    private val latestRe = Regex("""最新话[:：]\s*<span[^>]*>([^<]+)</span>""")
+    private val chapterTitleRe = Regex("""第\d+\s*[话話回章]""")
 
     // Cover selalu di img.koudaimh.com/cover/{slug}.webp; slug pada umumnya
     // identik dengan comicId di URL (/manhua/{slug}).
@@ -109,25 +108,37 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
                 Regex.escape(comicId) + """/(\d+)\.html"[^>]*>\s*([\s\S]*?)\s*</a>""",
             RegexOption.IGNORE_CASE
         )
-        val chapters = mutableListOf<Chapter>()
-        val seen = mutableSetOf<String>()
+        val chapters = linkedMapOf<String, Chapter>()
         linkRe.findAll(html).forEach { m ->
             val chId = m.groupValues[1]
-            if (!seen.add(chId)) return@forEach
-            chapters += Chapter(
-                chapterId = chId,
-                title = cleanText(m.groupValues[2].replace(Regex("<[^>]+>"), " "))
-                    .ifBlank { "Chapter $chId" },
-                chapterNumber = chId.toIntOrNull(),
-                url = "$base/manhua/$comicId/$chId.html"
-            )
+            val title = cleanText(m.groupValues[2].replace(Regex("<[^>]+>"), " "))
+                .ifBlank { "Chapter $chId" }
+            val prev = chapters[chId]
+            // id yang sama bisa muncul dua kali: CTA "开始阅读" di atas
+            // (cth. id 1) dan judul asli di daftar chapter. Menangkan judul
+            // yang memuat nomor chapter.
+            if (prev == null ||
+                (!chapterTitleRe.containsMatchIn(prev.title) &&
+                    chapterTitleRe.containsMatchIn(title))
+            ) {
+                chapters[chId] = Chapter(
+                    chapterId = chId,
+                    title = title,
+                    // ID numerik bukan nomor chapter (live: id 1012 =
+                    // "第451回 活死人", id 1040 = "第479回 天域冰原").
+                    // Nomor di judul juga tidak konsisten antar-bagian
+                    // (id 932 = "371回" setelah "第927话"), jadi chapterNumber
+                    // dikosongkan dan urutan ID menaik dipakai sebagai acuan.
+                    chapterNumber = null,
+                    url = "$base/manhua/$comicId/$chId.html"
+                )
+            }
         }
 
         if (chapters.isEmpty()) {
             throw SourceException("Daftar chapter kosong — struktur berubah?")
         }
-        // HTML asli terurut lama -> baru; dibalik supaya terbaru di atas.
-        chapters.sortByDescending { it.chapterNumber ?: 0 }
+        val sorted = chapters.values.sortedBy { it.chapterId.toLongOrNull() ?: Long.MAX_VALUE }
 
         val title = Regex("""<h1[^>]*>\s*([\s\S]*?)\s*</h1>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.let(::cleanText) ?: comicId
@@ -147,8 +158,10 @@ class KoudaimhSource(private val http: HttpClient) : ComicSource {
             // regex pertama page ini biasanya sudah cover seangkatan.
             coverUrl = coverRe.find(html)?.value ?: coverFor(comicId),
             status = status,
-            latestChapterTitle = latestRe.find(html)?.groupValues?.get(1).orEmpty(),
-            chapters = chapters
+            // Blok "最新话" situs bisa basi (live: menunjuk id 1012 "第451回"
+            // padahal chapter terbaru id 1040 "第479回").
+            latestChapterTitle = sorted.lastOrNull()?.title.orEmpty(),
+            chapters = sorted
         )
     }
 

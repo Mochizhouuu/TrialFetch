@@ -233,7 +233,11 @@ class RumanhuaSource(private val http: HttpClient) : ComicSource {
             chapters += Chapter(
                 chapterId = code,
                 title = name,
-                chapterNumber = Regex("""\d+""").find(name)?.value?.toIntOrNull(),
+                // Nomor di judul campur aduk (live: "番外06", "第626话 480
+                // 天煞噬魂丹", "公告" tanpa angka) — angka pertama judul
+                // bukan nomor urut yang aman. chapterNumber null + urutan
+                // kronologis menaik dipakai sebagai acuan.
+                chapterNumber = null,
                 url = "$BASE/$comicId/$code.html"
             )
         }
@@ -255,7 +259,7 @@ class RumanhuaSource(private val http: HttpClient) : ComicSource {
                     chapters += Chapter(
                         chapterId = code,
                         title = name.ifBlank { "Chapter $code" },
-                        chapterNumber = Regex("""\d+""").find(name)?.value?.toIntOrNull(),
+                        chapterNumber = null,
                         url = "$BASE/$comicId/$code.html"
                     )
                 }
@@ -269,7 +273,9 @@ class RumanhuaSource(private val http: HttpClient) : ComicSource {
         if (chapters.isEmpty()) {
             throw SourceException("Daftar chapter Rumanhua kosong — struktur situs mungkin berubah.")
         }
-        val sorted = chapters.sortedByDescending { it.chapterNumber ?: 0 }
+        // Halaman + /morechapter datang terurut terbaru -> terlama (termasuk
+        // 番外 & pengumuman di posisi aslinya); balik supaya menaik.
+        val sorted = chapters.reversed()
 
         val title = Regex("""<h1[^>]*class="name_mh"[^>]*>([^<]+)</h1>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.get(1)?.let(::cleanText)
@@ -294,7 +300,7 @@ class RumanhuaSource(private val http: HttpClient) : ComicSource {
             author = author,
             status = status,
             synopsis = synopsis,
-            latestChapterTitle = sorted.firstOrNull()?.title.orEmpty(),
+            latestChapterTitle = sorted.lastOrNull()?.title.orEmpty(),
             chapters = sorted
         )
     }

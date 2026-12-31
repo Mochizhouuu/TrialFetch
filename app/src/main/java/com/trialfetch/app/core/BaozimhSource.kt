@@ -198,15 +198,16 @@ class BaozimhSource(private val http: HttpClient) : ComicSource {
             if (!seen.add(path)) return@forEach
             val title = cleanText(m.groupValues[5].replace(Regex("<[^>]+>"), " "))
             // chapter_slot bukan nomor tampilan (slot 421 = 第426話):
-            // utamakan angka dari judul "第N話".
-            val visibleNumber = Regex("""第(\d+)[话話]""").find(title)
+            // utamakan angka dari judul "第N話/回/章". Slot situs 0-based
+            // (live: "第四章" di slot 3), jadi fallback-nya slot + 1.
+            val visibleNumber = Regex("""第\s*(\d+)(?:\.\d+)?\s*[话話回章]""").find(title)
                 ?.groupValues?.get(1)?.toIntOrNull()
-                ?: Regex("""第([零一二三四五六七八九十百]+)[话話]""").find(title)
+                ?: Regex("""第\s*([零一二三四五六七八九十百]+)\s*[话話回章]""").find(title)
                     ?.groupValues?.get(1)?.let(::hanNumber)
             chapters += (sectionSlot to chapterSlot) to Chapter(
                 chapterId = path,
-                title = title.ifBlank { "Chapter $chapterSlot" },
-                chapterNumber = visibleNumber ?: chapterSlot,
+                title = title.ifBlank { "Chapter ${chapterSlot + 1}" },
+                chapterNumber = visibleNumber ?: (chapterSlot + 1),
                 url = "$base$path"
             )
         }

@@ -313,11 +313,95 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         return out.sortedBy { it.chapterNumber ?: 0 }
     }
 
+    /**
+     * Daftar chapter lengkap dari endpoint resmi situs:
+     * `GET /api/toons/itemlist?toonId={id}&offset={n}&limit=100&sort=ord`
+     * dengan header `sign` (RSA-PKCS1 "cartoon") + `os: pc`.
+     * Respons `{code, data: base64(AES-CBC({data:{rows,total}}))}` — protokol
+     * kripto sama dengan visitsign. Live 2026-12: /comics/2531 punya 220
+     * chapter (3 halaman), sedangkan payload Nuxt hanya memuat 100 chapter
+     * terbaru (ord 121..223).
+     */
+    private suspend fun chaptersFromApi(
+        origin: String,
+        pageHtml: String,
+        comicId: String
+    ): List<Chapter>? {
+        val pub = configValue(pageHtml, "pubkey") ?: return null
+        val aesKey = configValue(pageHtml, "aesKey") ?: return null
+        val aesIv = configValue(pageHtml, "aesIv") ?: return null
+        val sign = runCatching { visitSign(pub) }.getOrNull() ?: return null
+        val headers = mapOf(
+            "User-Agent" to
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
+            "Accept" to "application/json, text/plain, */*",
+            "Accept-Language" to "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
+            "Referer" to "$origin/comics/$comicId",
+            "os" to "pc",
+            "sign" to sign
+        )
+        val out = LinkedHashMap<Int, Chapter>()
+        var offset = 0
+        var total = Int.MAX_VALUE
+        var guard = 0
+        while (guard < 30) {
+            guard++
+            val raw = http.getHtmlWithHeaders(
+                "$origin/api/toons/itemlist?toonId=$comicId&offset=$offset&limit=100&sort=ord",
+                headers
+            )
+            val body = runCatching { json.parseToJsonElement(raw) as? JsonObject }
+                .getOrNull() ?: return null
+            val enc = (body["data"] as? JsonPrimitive)?.content ?: return null
+            val plain = runCatching {
+                String(
+                    aes(aesKey, aesIv, Cipher.DECRYPT_MODE)
+                        .doFinal(Base64.decode(enc, Base64.DEFAULT)),
+                    Charsets.UTF_8
+                )
+            }.getOrNull() ?: return null
+            val root = runCatching { json.parseToJsonElement(plain) as? JsonObject }
+                .getOrNull() ?: return null
+            val payload = root["data"] as? JsonObject ?: return null
+            val rows = payload["rows"] as? JsonArray ?: return null
+            total = (payload["total"] as? JsonPrimitive)?.intOrNull ?: rows.size
+            for (el in rows) {
+                val o = el as? JsonObject ?: continue
+                val ord = (o["ord"] as? JsonPrimitive)?.intOrNull ?: continue
+                if (out.containsKey(ord)) continue
+                val name = (o["name"] as? JsonPrimitive)?.content.orEmpty()
+                out[ord] = Chapter(
+                    chapterId = ord.toString(),
+                    title = cleanText(name.ifBlank { "${ord}화" }),
+                    chapterNumber = ord,
+                    url = "$origin/reader/$comicId/$ord"
+                )
+            }
+            offset += rows.size
+            if (rows.isEmpty() || offset >= total) break
+        }
+        return out.values.sortedBy { it.chapterNumber ?: Int.MAX_VALUE }
+    }
+
     override suspend fun series(comicId: String): SeriesInfo {
         val (origin, html) = fetchFirst("/comics/$comicId")
 
         val data = nuxtData(html)
-        val chapters = if (data != null) chaptersFromNuxt(data, origin, comicId) else emptyList()
+        val fromNuxt = if (data != null) chaptersFromNuxt(data, origin, comicId) else emptyList()
+        // Utamakan API resmi (semua chapter); fallback payload Nuxt (100 terbaru)
+        // bila API gagal.
+        val fromApi = try {
+            chaptersFromApi(origin, html, comicId).orEmpty()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val merged = LinkedHashMap<String, Chapter>()
+        for (c in fromApi) merged[c.chapterId] = c
+        for (c in fromNuxt) merged.putIfAbsent(c.chapterId, c)
+        val chapters = merged.values.sortedBy { it.chapterNumber ?: Int.MAX_VALUE }
         if (chapters.isEmpty()) {
             throw SourceException("Daftar chapter Jjaptoon kosong — struktur situs mungkin berubah.")
         }
