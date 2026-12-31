@@ -143,7 +143,9 @@ class MangaGekoSource(private val http: HttpClient) : ComicSource {
             val chapterNum = Regex("""(\d+)""").find(titleRaw)?.groupValues?.get(1)?.toIntOrNull()
             if (chapterNum == null) {
                 // Nomor bisa juga di URL reader: /reader/en/{slug}-chapter-{n}-{suffix}
-                val urlNum = Regex("""/reader/[a-z]+/[^-]+-chapter-(\d+)""")
+                // Slug bisa mengandung tanda hubung (mis. 9sbl-high-martial-...);
+                // [^-]+ gagal untuk hampir semua slug, jadi pakai [^/]+.
+                val urlNum = Regex("""/reader/[a-z]+/[^/]+-chapter-(\d+)""")
                     .find(href)?.groupValues?.get(1)?.toIntOrNull()
                 if (urlNum != null) {
                     if (!seen.add(absUrl)) continue
