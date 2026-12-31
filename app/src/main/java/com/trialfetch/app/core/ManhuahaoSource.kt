@@ -74,7 +74,11 @@ class ManhuahaoSource(private val http: HttpClient) : ComicSource {
                 m.range.first,
                 (m.range.last + 800).coerceAtMost(html.length)
             )
-            val cover = searchCoverRe.find(block)?.groupValues?.get(1).orEmpty()
+            // Hasil search live memakai cover CDN ecombdimg, bukan host
+            // img.manhuahao.com; cover resmi per-slug tetap tersedia (200).
+            val cover = searchCoverRe.find(block)?.groupValues?.get(1)
+                ?.takeIf { it.isNotBlank() }
+                ?: "https://img.manhuahao.com/cover/$slug.webp"
             all += SearchResult(
                 source = source,
                 comicId = slug,

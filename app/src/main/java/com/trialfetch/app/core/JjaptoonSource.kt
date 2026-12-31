@@ -19,9 +19,9 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Jjaptoon (짭툰) — domain aktif 2026-12: www.jjaptoon011.com (utama),
- * prod.jjaptoon010/009 (masih hidup). Domain lama prod.011-014 & www.009/012
- * sudah mati (NXDOMAIN/525/404).
+ * Jjaptoon (짭툰) — domain aktif 2026-12: www.jjaptoon011.com (utama,
+ * redirect ke www.jjaptoon012.com), prod.jjaptoon010/009 (masih hidup).
+ * Domain lama prod.011-014 & www.009 sudah mati (NXDOMAIN/525/404).
  *
  * Situs ini Next.js/Nuxt. HTML search/series tetap server-render, tetapi
  * daftar chapter + metadata image disimpan di payload `__NUXT_DATA__`
@@ -56,6 +56,7 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
         const val DEFAULT_ORIGIN = "https://www.jjaptoon011.com"
         val ORIGIN_CANDIDATES = listOf(
             "https://www.jjaptoon011.com",
+            "https://www.jjaptoon012.com",
             "https://prod.jjaptoon010.com",
             "https://prod.jjaptoon009.com"
         )

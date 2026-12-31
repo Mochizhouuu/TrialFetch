@@ -107,17 +107,18 @@ class ManwangSource(private val http: HttpClient) : ComicSource {
         val seen = mutableSetOf<String>()
 
         chapterListNewRe.findAll(html).forEach { m ->
-            val chSlot = m.groupValues[1]
             // Regex: group 1 = data-chapter, 2 = judul, 3 = book id,
             // 4 = nomor chapter di href /chapter/{book}-{ch}. Sebelumnya
-            // group 4 dipakai sebagai book → URL chapter salah.
+            // group 4 dipakai sebagai book → URL chapter salah. ID/URL
+            // harus mengikuti href asli (book-group3, ch-group4).
             val book = m.groupValues[3]
-            val id = "$book-$chSlot"
+            val ch = m.groupValues[4]
+            val id = "$book-$ch"
             if (!seen.add(id)) return@forEach
             chapters += Chapter(
                 chapterId = id,
                 title = cleanText(m.groupValues[2]),
-                chapterNumber = chSlot.toIntOrNull(),
+                chapterNumber = ch.toIntOrNull(),
                 url = "$base/chapter/$id"
             )
         }
