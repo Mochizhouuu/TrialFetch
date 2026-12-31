@@ -19,9 +19,14 @@ import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Jjaptoon (짭툰) — domain aktif 2026-12: www.jjaptoon011.com (utama,
- * redirect ke www.jjaptoon012.com), prod.jjaptoon010/009 (masih hidup).
- * Domain lama prod.011-014 & www.009 sudah mati (NXDOMAIN/525/404).
+ * Jjaptoon (짭툰) — domain aktif 2026-12: www.jjaptoon012.com (utama;
+ * www.011 redirect ke sini), www.jjaptoon011.com, prod.jjaptoon010/009
+ * (masih hidup). Domain lama prod.011-014 & www.009 sudah mati
+ * (NXDOMAIN/525/404).
+ *
+ * PENTING: POST /api/file/visitsign ke www.011 di-redirect ke www.012
+ * dan OkHttp men-downgrade POST 301/302 menjadi GET → 405. Karena itu
+ * www.012 harus dicoba pertama / ada di daftar kandidat chapter().
  *
  * Situs ini Next.js/Nuxt. HTML search/series tetap server-render, tetapi
  * daftar chapter + metadata image disimpan di payload `__NUXT_DATA__`
@@ -53,10 +58,10 @@ class JjaptoonSource(private val http: HttpClient) : ComicSource {
     override val source = Source.JJAPTOON
 
     private companion object {
-        const val DEFAULT_ORIGIN = "https://www.jjaptoon011.com"
+        const val DEFAULT_ORIGIN = "https://www.jjaptoon012.com"
         val ORIGIN_CANDIDATES = listOf(
-            "https://www.jjaptoon011.com",
             "https://www.jjaptoon012.com",
+            "https://www.jjaptoon011.com",
             "https://prod.jjaptoon010.com",
             "https://prod.jjaptoon009.com"
         )
