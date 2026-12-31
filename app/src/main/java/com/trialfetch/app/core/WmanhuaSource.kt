@@ -132,14 +132,16 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
         if (chapters.isEmpty()) {
             throw SourceException("Daftar chapter kosong.")
         }
-        // sortedByDescending mengembalikan list BARU — sortByDescending
-        // (yang di versi lama terpakai) juga begitu, jadi tidak mengubah
-        // `chapters` sama sekali. Karena itu hasilnya harus dipakai
-        // eksplisit, kalau tidak urutan chapter tidak akan pernah terurut.
-        // `chapterNum` ternyata jumlah halaman, bukan urutan chapter.
-        // chapterId adalah nomor chapter yang benar.
-        val sorted: List<Chapter> = chapters.sortedByDescending { chapter ->
-            chapter.chapterId.toIntOrNull() ?: chapter.chapterNumber ?: 0
+        // Urutan baku aplikasi: MENAIK (lama → baru) = urutan baca. UI
+        // menormalisasi daftar dengan mengurutkan chapterNumber lalu
+        // me-reverse untuk mode "terbaru di atas"; "Mulai baca" memakai
+        // item pertama, dan navigasi prev/next reader memakai urutan
+        // sumber sebagai fallback. `id` adalah primary key DB yang naik
+        // seiring urutan unggah (live 31-Des: array API sudah menaik;
+        // HTML fallback justru menurun, jadi harus di-sort). toLongOrNull
+        // agar aman bila id melewati batas Int.
+        val sorted: List<Chapter> = chapters.sortedBy { chapter ->
+            chapter.chapterId.toLongOrNull() ?: Long.MAX_VALUE
         }
 
         return SeriesInfo(
@@ -148,7 +150,7 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
             title = title,
             synopsis = extractMetaDescription(html),
             coverUrl = cover,
-            latestChapterTitle = sorted.firstOrNull()?.title.orEmpty(),
+            latestChapterTitle = sorted.lastOrNull()?.title.orEmpty(),
             chapters = sorted
         )
     }
@@ -174,14 +176,17 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
                     val contentId = o["contentId"]?.jsonPrimitive?.content ?: return@mapNotNull null
                     val id = o["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
                     val name = o["chapterName"]?.jsonPrimitive?.content.orEmpty()
-                    // Nomor chapter dari field `chapterNum` (live 2026: "9"
-                    // untuk "1.序章"); `id` bukan lagi nomor urut.
-                    val number = o["chapterNum"]?.jsonPrimitive?.content?.toIntOrNull()
-                        ?: o["chapterNumber"]?.jsonPrimitive?.content?.toIntOrNull()
+                    // PENTING: `chapterNum` dari API adalah JUMLAH HALAMAN
+                    // chapter (live 31-Des: "第01話" → 46, "第02話" → 38),
+                    // bukan nomor urut chapter. Jangan diisi ke
+                    // Chapter.chapterNumber: UI memakainya untuk mengurutkan
+                    // daftar, label "Chapter N", dan navigasi prev/next
+                    // reader — akibatnya daftar terurut acak menurut jumlah
+                    // halaman. Biarkan null; urutan memakai urutan array API
+                    // (menaik = urutan baca), dirapikan di series().
                     Chapter(
                         chapterId = id,
                         title = cleanText(name).ifBlank { "Chapter $id" },
-                        chapterNumber = number,
                         url = "$base/chapter/$contentId-$id.html"
                     )
                 }
@@ -194,11 +199,12 @@ class WmanhuaSource(private val http: HttpClient) : ComicSource {
             RegexOption.IGNORE_CASE
         )
         return re.findAll(fallbackHtml).map { m ->
+            // groupValues[2] = id chapter (primary key), BUKAN nomor chapter
+            // → jangan diisi ke chapterNumber; urutan dirapikan di series().
             Chapter(
                 chapterId = m.groupValues[2],
                 title = cleanText(m.groupValues[3].replace(Regex("<[^>]+>"), " "))
                     .ifBlank { "Chapter ${m.groupValues[2]}" },
-                chapterNumber = m.groupValues[2].toIntOrNull(),
                 url = "$base/chapter/${m.groupValues[1]}-${m.groupValues[2]}.html"
             )
         }.distinctBy { it.chapterId }.toList()
