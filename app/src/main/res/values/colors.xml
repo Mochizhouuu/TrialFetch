@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-      Latar ikon adaptif. Sebelumnya #1B5E4A (hijau tua) yang membuat logo
-      terlihat seperti berlatar hijau di home screen. Sekarang disamakan dengan
-      warna splash dan latar versi web.
+      Latar ikon adaptif dibuat transparan supaya launcher hanya menampilkan
+      foreground logo (TFlogo.svg) tanpa latar persegi berwarna.
     -->
-    <color name="ic_launcher_background">#F3EFE9</color>
+    <color name="ic_launcher_background">#00000000</color>
     <!-- Warna latar splash, sama dengan nilai variabel bg versi web. -->
     <color name="splash_background">#F3EFE9</color>
 
